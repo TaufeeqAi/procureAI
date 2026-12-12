@@ -14,7 +14,8 @@ the names directly. Two things depend on it:
 Import order doesn't matter — only that every module runs once.
 """
 
-from app.models.ai_recommendation import AgentRun, AIRecommendation  # noqa: F401
+from app.models.ai_recommendation import AgentRun, AIRecommendation, AIRun  # noqa: F401
+from app.models.approval import ProcurementApproval  # noqa: F401
 from app.models.communication import CommunicationMessage  # noqa: F401
 from app.models.delivery import Delivery, DeliveryException, DeliveryTimelineStep  # noqa: F401
 from app.models.notification import Notification  # noqa: F401

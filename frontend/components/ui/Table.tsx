@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils/cn";
 /**
  * A plain, dense data table — the primary way this product shows lists of
  * PRs, suppliers, quotes, and orders. No virtualization or sorting logic
- * here; that's a Phase 2+ concern. This component owns only the visual
+ * here; that's a later concern. This component owns only the visual
  * contract (row hover, cell padding, header casing) so every list screen
  * looks consistent without re-deriving it.
  */

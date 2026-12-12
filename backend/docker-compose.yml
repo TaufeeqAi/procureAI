@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: elecon
-      POSTGRES_PASSWORD: elecon
-      POSTGRES_DB: elecon_procurement
+      POSTGRES_USER: procurement
+      POSTGRES_PASSWORD: procurement
+      POSTGRES_DB: procurement_ai
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U elecon -d elecon_procurement"]
+      test: ["CMD-SHELL", "pg_isready -U procurement -d procurement_ai"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -18,7 +18,7 @@ services:
   api:
     build: .
     environment:
-      DATABASE_URL: postgresql+asyncpg://elecon:elecon@postgres:5432/elecon_procurement
+      DATABASE_URL: postgresql+asyncpg://procurement:procurement@postgres:5432/procurement_ai
       CORS_ORIGINS_RAW: http://localhost:3000
     ports:
       - "8000:8000"

@@ -18,7 +18,7 @@ PerformanceTrend = Literal[
 
 
 class SupplierScoreBreakdown(CamelModel):
-    """Deterministic Phase 4 supplier score.
+    """Deterministic supplier score.
 
     This is procurement truth and must never be generated
     or overridden by an LLM.

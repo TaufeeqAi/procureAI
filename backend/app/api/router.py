@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api import (
     ai,
+    approvals,
     communications,
     dashboard,
     deliveries,
@@ -23,6 +24,7 @@ api_router.include_router(dashboard.router)
 api_router.include_router(requisitions.router)
 api_router.include_router(communications.router)
 api_router.include_router(recommendations.router)
+api_router.include_router(approvals.router)
 api_router.include_router(suppliers.router)
 api_router.include_router(rfqs.router)
 api_router.include_router(quotes.router)

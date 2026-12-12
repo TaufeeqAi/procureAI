@@ -6,7 +6,7 @@ import type { CurrencyCode, Money } from "@/types/common";
  * screen that shows a total (Quote Comparison, Purchase Order) calls this
  * rather than re-deriving the arithmetic inline — the GST-total bug caught
  * earlier in this project's history happened precisely because a display
- * value was hand-typed instead of computed. In Phase 3+ this same function
+ * value was hand-typed instead of computed. This same function
  * (or its direct backend port) is what the truth engine calls; nothing
  * about the formula should change when it moves server-side.
  */

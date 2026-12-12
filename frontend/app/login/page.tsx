@@ -6,15 +6,15 @@ import { Button } from "@/components/ui/Button";
 import { routes } from "@/lib/constants/routes";
 
 /**
- * Phase 0 authentication is intentionally not real: there is no session,
- * no password check, no backend call. Submitting takes the demo user
- * straight to the Command Center. Real auth arrives in Phase 3 alongside
- * FastAPI — this screen's job right now is only to open the user journey
- * at the correct place and prove the route exists.
+ * Authentication is intentionally not real yet: there is no session, no
+ * password check, no backend call. Submitting takes the demo user straight
+ * to the Command Center. Real auth (an identity provider plus a backend
+ * CurrentUser dependency) replaces this; until then this screen only opens
+ * the user journey at the correct place.
  */
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("procurement@elecon-demo.com");
+  const [email, setEmail] = useState("procurement@example.com");
   const [password, setPassword] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -27,10 +27,10 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-md bg-brand text-base font-semibold text-ink-inverse">
-            E
+            P
           </div>
           <h1 className="text-lg font-semibold tracking-tight text-ink-primary">
-            Elecon Procurement AI
+            Procurement AI
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">Intelligent procurement workspace</p>
         </div>
@@ -48,7 +48,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-ink-primary placeholder:text-ink-tertiary"
-                placeholder="you@elecon-demo.com"
+                placeholder="you@company.com"
               />
             </div>
 
@@ -73,7 +73,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-4 text-center text-xs text-ink-tertiary">
-            Demo environment — no credentials are verified in Phase 0.
+            Demo environment — no credentials are verified.
           </p>
         </div>
 

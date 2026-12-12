@@ -3,7 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ApprovalConfirm } from "@/components/procurement/ApprovalConfirm";
 import { EmptyState } from "@/components/shared/states";
-import { getRequisitionByNumber, getRecommendationFor } from "@/lib/api/queries";
+import { getApprovalFor, getRequisitionByNumber, getRecommendationFor } from "@/lib/api/queries";
 import { formatMoney } from "@/lib/utils/format";
 import { routes } from "@/lib/constants/routes";
 
@@ -16,7 +16,9 @@ export default async function ApprovalPage({ params }: { params: Promise<{ prNum
   const { prNumber } = await params;
   const requisition = await getRequisitionByNumber(prNumber);
   if (!requisition) notFound();
-  const recommendation = await getRecommendationFor(prNumber);
+  const [recommendation, approval] = await Promise.all([getRecommendationFor(prNumber), getApprovalFor(prNumber)]);
+  // Mirrors the backend's approvable states; the server enforces this too.
+  const approvable = requisition.status === "ANALYSIS_READY" || requisition.status === "AWAITING_APPROVAL";
 
   return (
     <div>
@@ -27,6 +29,11 @@ export default async function ApprovalPage({ params }: { params: Promise<{ prNum
       />
       {!recommendation ? (
         <EmptyState title="No recommendation to approve yet" />
+      ) : !approval && !approvable ? (
+        <EmptyState
+          title="Not ready for approval"
+          description={`This requisition is ${requisition.status.replaceAll("_", " ").toLowerCase()}; it can be approved once supplier analysis is ready.`}
+        />
       ) : (
         <div className="max-w-xl space-y-5">
           <div className="rounded-lg border border-border bg-surface px-5 py-4">
@@ -41,6 +48,9 @@ export default async function ApprovalPage({ params }: { params: Promise<{ prNum
           </div>
 
           <ApprovalConfirm
+            prNumber={prNumber}
+            supplierId={recommendation.supplierId}
+            existingApproval={approval}
             supplierName={recommendation.supplierName}
             totalValue={requisition.estimatedValue ?? { currency: "INR", amount: 0 }}
             risks={recommendation.risks}

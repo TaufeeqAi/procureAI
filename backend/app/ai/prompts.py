@@ -3,13 +3,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-PROMPT_VERSION = "procurement-prompts.v1"
+PROMPT_VERSION = "procurement-prompts.v2"
 
 BASE_GUARDRAILS = """
-You are operating inside Elecon Procurement AI.
+You are operating inside Procurement AI.
 
 AUTHORITATIVE DATA RULES:
-1. PostgreSQL-backed facts and Phase 4 deterministic calculations are authoritative.
+1. PostgreSQL-backed facts and deterministic calculations are authoritative.
 2. Never invent prices, supplier metrics, dates, quantities, benchmarks, scores, taxes, or risks.
 3. Do not recompute arithmetic when a deterministic field is provided.
 4. Use only evidence IDs present in the supplied evidence catalog.
@@ -41,7 +41,7 @@ def supplier_prompt(facts: dict[str, Any]) -> str:
     return _context(
         "Supplier intelligence",
         facts,
-        "Explain the deterministic ranking already calculated by Phase 4. Select the top supplier from the provided candidates. You may explain trade-offs, but you must not alter the ranking or manufacture performance metrics.",
+        "Explain the deterministic ranking already calculated by the truth engine. Select the top supplier from the provided candidates. You may explain trade-offs, but you must not alter the ranking or manufacture performance metrics.",
     )
 
 
@@ -73,7 +73,7 @@ def final_prompt(facts: dict[str, Any]) -> str:
     return _context(
         "Procurement decision recommendation",
         facts,
-        "Produce a decision-ready explanation for a human procurement professional. Set supplier_id exactly equal to the deterministic Phase 4 recommended_supplier_id. Reasons must be grounded in the provided calculations and evidence. Keep the explanation concise, explicit about trade-offs, and actionable.",
+        "Produce a decision-ready explanation for a human procurement professional. Set supplier_id exactly equal to the deterministic recommended_supplier_id. Reasons must be grounded in the provided calculations and evidence. Keep the explanation concise, explicit about trade-offs, and actionable.",
     )
 
 

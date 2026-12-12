@@ -8,13 +8,17 @@ import { CheckCircle2, Clock, AlertCircle, TrendingUp, ArrowRight } from "lucide
 import { apiGet } from "@/lib/api/client";
 import { routes } from "@/lib/constants/routes";
 
+/** One agent step recorded by a live AI run (GET /ai/activity). */
 interface AIActivityItem {
   id: string;
+  run_id?: string | null;
   pr_number: string;
   agent: string;
   label: string;
   status: string;
   detail: string;
+  /** The model that produced this step's output. */
+  model?: string | null;
   timestamp: string;
 }
 
@@ -225,7 +229,7 @@ export default async function AIActivityPage() {
               </p>
               <Link 
                 href={routes.requisitions()} 
-                className="mt-8 inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+                className="mt-8 inline-flex items-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-medium text-ink-inverse shadow-sm transition-colors hover:bg-brand/90"
               >
                 Browse Requisitions
                 <ArrowRight className="h-4 w-4" />
@@ -256,6 +260,11 @@ export default async function AIActivityPage() {
                             {item.pr_number}
                           </span>
                           {getStatusBadge(item.status)}
+                          {item.model && (
+                            <span className="entity-code rounded-md border border-border px-2 py-0.5 text-[11px] text-ink-tertiary" title="Model that produced this output">
+                              {item.model}
+                            </span>
+                          )}
                         </div>
                         
                         <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
@@ -330,7 +339,7 @@ export default async function AIActivityPage() {
             <span className="font-semibold text-ink-secondary">{total}</span> activities from the last 30 days
           </p>
           <p className="text-center sm:text-right">
-            Data sourced from PostgreSQL audit trail · Deterministic Phase 4 + Phase 5/6 LangGraph runtime
+            Recorded from live AI runs in the PostgreSQL audit trail
           </p>
         </div>
       )}

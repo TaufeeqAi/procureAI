@@ -67,7 +67,7 @@ class FinalAIAnalysis(StrictAIModel):
 
 
 # ----------------------------------------------------------------------
-# Phase 6: Question Answering & Streaming Contracts
+# Question answering and streaming contracts
 # ----------------------------------------------------------------------
 
 class AIQuestionAnswer(StrictAIModel):
@@ -82,6 +82,7 @@ class AIActivityEvent(CamelModel):
     label: str
     status: Literal["started", "complete", "failed"]
     detail: str
+    model: str | None = None
     timestamp: str
 
 

@@ -183,3 +183,18 @@ export interface PRTimelineData {
   prId: string;
   entries: PRTimelineEntry[];
 }
+
+/** The buyer's recorded decision — GET/POST /requisitions/{prNumber}/approval. */
+export interface ApprovalRecord {
+  id: string;
+  prNumber: string;
+  supplierId: string;
+  supplierName: string;
+  recommendedSupplierId?: string | null;
+  overridesRecommendation: boolean;
+  note: string;
+  totalValue?: Money | null;
+  approvedById?: string | null;
+  approvedAt: ISODateTime;
+  requisitionStatus: PRStatus;
+}

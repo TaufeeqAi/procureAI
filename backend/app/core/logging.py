@@ -6,11 +6,11 @@ from app.core.config import get_settings
 def configure_logging() -> None:
     """
     Deliberately stdlib-only (`logging.config.dictConfig`), not structlog
-    or loguru. Neither the original build plan nor anything in this phase's
-    actual scope needs structured JSON logs with context binding — adding
-    that dependency now would be solving a problem this phase doesn't have,
-    the same discipline applied to the frontend's AIActionButton in Phase 2
-    (generalize when there's a third real use, not preemptively).
+    or loguru. Nothing in the current scope needs structured JSON logs with
+    context binding — adding that dependency now would be solving a problem
+    the platform doesn't have yet, the same discipline applied to the
+    frontend's AIActionButton (generalize when there's a third real use,
+    not preemptively).
     """
     settings = get_settings()
 

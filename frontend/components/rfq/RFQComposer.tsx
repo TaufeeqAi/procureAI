@@ -3,7 +3,7 @@ import type { RFQRecipient } from "@/types/rfq";
 
 /**
  * A read-only preview of the AI-drafted RFQ email (Sourcing tab). There is
- * no send action wired in Phase 1 — recipients and the draft are already
+ * no send action wired yet — recipients and the draft are already
  * shown as sent in the mock data, consistent with the hero scenario being
  * mid-flight rather than at its very first step.
  */
@@ -33,7 +33,7 @@ export function RFQComposer({ recipients, materialName, quantity, requiredDate }
           Please confirm whether you can supply {quantity} units of {materialName} by {requiredDate}.
         </p>
         <p className="mt-2 text-ink-secondary">Please provide: unit price, quantity available, confirmed delivery date, lead time, payment terms, freight terms, and quote validity.</p>
-        <p className="mt-3 text-ink-secondary">Regards,<br />Elecon Procurement</p>
+        <p className="mt-3 text-ink-secondary">Regards,<br />Procurement Team</p>
       </div>
       <p className="text-xs text-ai">AI-generated draft · Template: Standard RFQ v1</p>
     </div>

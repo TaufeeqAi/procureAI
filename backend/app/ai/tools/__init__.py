@@ -1,4 +1,4 @@
-"""Read-only deterministic tool boundary for Phase 5 agents."""
+"""Read-only deterministic tool boundary for procurement agents."""
 
 from app.ai.tools.procurement import procurement_tools
 

@@ -1,4 +1,4 @@
-"""Application orchestration for Phase 4 deterministic intelligence.
+"""Application orchestration for deterministic procurement intelligence.
 
 This module performs database reads and delegates every calculation to the
 pure functions in ``app.calculations``. No LLM call is allowed here.
@@ -56,7 +56,7 @@ def _money(amount: float | None, currency: str = "INR") -> Money | None:
 def _confidence(sample_size: int, score_margin: float) -> tuple[float, str, str]:
     """Map evidence volume + ranking separation to confidence.
 
-    Phase 4 owns a deterministic, configurable confidence proxy. It is not an
+    The truth engine owns a deterministic, configurable confidence proxy. It is not an
     LLM confidence score. Product policy can revise these thresholds later
     without changing the scoring functions themselves.
     """
@@ -206,7 +206,7 @@ async def build_supplier_score(
     comparison_prices: list[float] | None = None,
     payment_terms_days: int | None = None,
 ) -> dict:
-    """Compute a profile score without trusting persisted Phase 3 score columns."""
+    """Compute a profile score without trusting the persisted (seeded) score columns."""
     history_prices = [p.unit_price_amount for p in supplier.price_history]
     benchmark = float(median(history_prices)) if history_prices else supplier.average_unit_price_amount
     price_score = score_from_benchmark(supplier.average_unit_price_amount or benchmark or 0.01, benchmark)

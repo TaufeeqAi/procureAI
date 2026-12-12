@@ -42,13 +42,13 @@ export function AIEndToEndWorkspace({ prNumber, recommendation, whatIf, approval
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ai"><BrainCircuit className="h-3.5 w-3.5" /> Real AI decision workspace</p>
               <p className="mt-1 text-sm text-ink-secondary">AI-powered analysis with deterministic procurement intelligence and human oversight.</p>
             </div>
-            <Button variant="ai" size="sm" onClick={() => void ai.start()} disabled={ai.phase === "running"}>
-              <BrainCircuit className="h-3.5 w-3.5" /> {ai.phase === "running" ? "AI running…" : ai.run ? "Run again" : "Run AI analysis"}
+            <Button variant="ai" size="sm" onClick={() => void ai.start()} disabled={ai.status === "running"}>
+              <BrainCircuit className="h-3.5 w-3.5" /> {ai.status === "running" ? "AI running…" : ai.run ? "Run again" : "Run AI analysis"}
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2 text-[11px] text-ink-tertiary sm:grid-cols-4">
-            <span>Graph <b className="font-data text-ink-secondary">{ai.run?.graphVersion ?? "procurement-graph.v1"}</b></span>
-            <span>Model <b className="font-data text-ink-secondary">{ai.run?.model ?? "qwen/qwen3-32b"}</b></span>
+            <span>Graph <b className="entity-code text-ink-secondary">{ai.run?.graphVersion ?? "—"}</b></span>
+            <span>Model <b className="entity-code text-ink-secondary">{ai.run?.model || (ai.status === "running" ? "Selecting…" : "—")}</b></span>
             <span>Source <b className="text-ink-secondary">{isAIResult ? "AI interpretation + deterministic truth" : "Deterministic truth"}</b></span>
             <span>Human control <b className="text-success">Required</b></span>
           </div>
@@ -57,14 +57,14 @@ export function AIEndToEndWorkspace({ prNumber, recommendation, whatIf, approval
 
       <AIProcessingOverlay
         title={`AI analysis — ${prNumber}`}
-        phase={ai.phase}
+        status={ai.status}
         activity={ai.activity}
         onCancel={ai.cancel}
         onDismiss={ai.reset}
         completedMessage={ai.run ? `AI analysis complete. ${ai.run.recommendation.supplierName} remains the deterministic winner.` : undefined}
       />
 
-      {ai.error && ai.phase !== "failed" && <p className="rounded-md bg-danger-subtle px-3 py-2 text-xs text-danger">{ai.error}</p>}
+      {ai.error && ai.status !== "failed" && <p className="rounded-md bg-danger-subtle px-3 py-2 text-xs text-danger">{ai.error}</p>}
 
       <AIRecommendationCard recommendation={activeRecommendation} />
 

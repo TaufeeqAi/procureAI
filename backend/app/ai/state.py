@@ -5,7 +5,7 @@ from typing import Annotated, Any, TypedDict
 
 
 class ProcurementState(TypedDict, total=False):
-    """Serializable state passed through the Phase 5 LangGraph.
+    """Serializable state passed through the procurement LangGraph.
 
     Only JSON-like values are stored in graph state. SQLAlchemy sessions and
     model instances never cross the graph boundary. This is essential for

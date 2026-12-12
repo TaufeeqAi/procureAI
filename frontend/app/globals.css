@@ -3,7 +3,7 @@
 /*
  * Font variables come from next/font-compatible objects set on <html> in
  * app/layout.tsx (the `geist` npm package — self-hosted, no build-time
- * network fetch, which is what broke Phase 0's Google Fonts setup).
+ * network fetch, which is what broke the original Google Fonts setup).
  * `@theme inline` is the documented Tailwind v4 pattern for theme values
  * that reference *other* runtime CSS variables rather than static literals.
  */
@@ -13,8 +13,8 @@
 }
 
 /*
- * Design tokens — dark, enterprise-console theme (Phase 1 supersedes
- * Phase 0's light theme; see docs/architecture/design-system.md for the
+ * Design tokens — dark, enterprise-console theme (supersedes the original
+ * light theme; see docs/architecture/design-system.md for the
  * reasoning and for the one deliberate deviation from the reference
  * screenshot: `ai` and `success` are adjacent but distinct hues, never
  * the same token, because conflating "AI said so" with "this is true"
@@ -87,7 +87,7 @@ body {
 }
 
 /* Entity codes (PR-2026-00983, PO-2026-001288) and timestamps use a
-   monospace treatment — a real convention on Elecon's own procurement
+   monospace treatment — a real convention on enterprise procurement
    documents, not decoration. */
 .entity-code {
   font-family: var(--font-mono), ui-monospace, monospace;

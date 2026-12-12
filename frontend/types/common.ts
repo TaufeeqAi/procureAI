@@ -31,7 +31,7 @@ export type RiskLevel = "LOW" | "MEDIUM" | "HIGH";
 export type ConfidenceBand = "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA";
 
 /**
- * Phase 5 AI confidence object. Combines a numeric score (0–1) with a
+ * AI confidence object. Combines a numeric score (0–1) with a
  * categorical band for UI rendering. This is not a statistical confidence
  * interval — see docs/architecture/decisions/confidence-thresholds.md.
  */
@@ -43,7 +43,7 @@ export interface AIConfidence {
 }
 
 /**
- * Phase 5 evidence item. Every AI interpretation must reference at least
+ * Evidence item. Every AI interpretation must reference at least
  * one EvidenceItem to ground its claims in authoritative data.
  */
 export interface EvidenceItem {

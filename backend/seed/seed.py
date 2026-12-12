@@ -1,6 +1,6 @@
 """
 Seeds the database with the same hero scenario the frontend's
-lib/mock/*.ts files have carried since Phase 1 — same PR numbers, same
+lib/mock/*.ts files have always carried — same PR numbers, same
 supplier names, same GST-verified quote numbers. This is a deliberate
 choice: constructing ORM objects directly in Python rather than loading
 intermediate JSON fixture files (the master plan's original seed/data/
@@ -195,7 +195,7 @@ async def seed_requisitions(session) -> dict[str, Requisition]:
         requisitions[data["id"]] = pr
 
     # Bulk filler — generated deterministically. The status list below is
-    # explicitly enumerated to produce the Phase 1 mock sidebar counts:
+    # explicitly enumerated to reproduce the original mock sidebar counts:
     # 12 RFQ_IN_PROGRESS, 9 (ANALYSIS_READY + RESPONSES_RECEIVED), 4 exceptions.
     filler_materials = [
         ("Hex Bolt M12", "HB-1120", "Fastener Stores", "box"),
@@ -275,12 +275,12 @@ async def seed_sourcing(session) -> None:
         ))
 
     messages = [
-        ("msg-abc-1", "rr-abc", "ELECON", "Please confirm availability of 200 units of BH-2045 by 25 September 2026.", "2026-09-01T09:32:00+05:30", False),
+        ("msg-abc-1", "rr-abc", "BUYER", "Please confirm availability of 200 units of BH-2045 by 25 September 2026.", "2026-09-01T09:32:00+05:30", False),
         ("msg-abc-2", "rr-abc", "SUPPLIER", "We can supply 200 pcs at ₹1,180. Delivery 23 Sept. Payment 45 days. Quotation attached.", "2026-09-04T09:32:00+05:30", False),
-        ("msg-xyz-1", "rr-xyz", "ELECON", "Please confirm availability of 200 units of BH-2045 by 25 September 2026.", "2026-09-01T09:32:00+05:30", False),
-        ("msg-xyz-2", "rr-xyz", "ELECON", "Following up — could you share your quotation for BH-2045 this week?", "2026-09-03T09:00:00+05:30", False),
+        ("msg-xyz-1", "rr-xyz", "BUYER", "Please confirm availability of 200 units of BH-2045 by 25 September 2026.", "2026-09-01T09:32:00+05:30", False),
+        ("msg-xyz-2", "rr-xyz", "BUYER", "Following up — could you share your quotation for BH-2045 this week?", "2026-09-03T09:00:00+05:30", False),
         ("msg-xyz-3", "rr-xyz", "SUPPLIER", "Apologies for the delay. 200 units at ₹1,150/unit, freight ₹4,500. Quotation attached — please note our line-item delivery date differs slightly from the terms page; we'll confirm by phone.", "2026-09-04T10:52:00+05:30", False),
-        ("msg-pqr-1", "rr-pqr", "ELECON", "Please confirm availability of 200 units of BH-2045 by 25 September 2026.", "2026-09-01T09:32:00+05:30", False),
+        ("msg-pqr-1", "rr-pqr", "BUYER", "Please confirm availability of 200 units of BH-2045 by 25 September 2026.", "2026-09-01T09:32:00+05:30", False),
         ("msg-pqr-2", "rr-pqr", "SUPPLIER", "200 units available at ₹1,110/unit. Lead time 31 days from PO. Freight ₹2,500, 30-day payment terms.", "2026-09-03T16:10:00+05:30", False),
     ]
     for mid, recipient_id, sender, body, sent_at, requires_approval in messages:

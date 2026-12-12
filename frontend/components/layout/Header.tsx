@@ -28,9 +28,9 @@ export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
           </button>
 
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-xs font-bold text-ink-inverse">E</div>
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-xs font-bold text-ink-inverse">P</div>
             <span className="hidden text-[13px] font-semibold uppercase tracking-wide text-ink-primary sm:inline">
-              Elecon Procurement AI
+              Procurement AI
             </span>
           </div>
         </div>

@@ -120,7 +120,7 @@ async def get_requisition_detail(db: AsyncSession, pr_number: str) -> PRDetailDa
         responded_supplier_count=len(responded),
         # No dedicated "historical comparable purchases" query exists yet —
         # this would need a join across Quote/PurchaseOrder by material
-        # category, which Phase 4's analytics layer is the right place to
+        # category, which an analytics layer is the right place to
         # build. Zero here is honest about that gap rather than a
         # plausible-looking placeholder number.
         comparable_historical_purchases=0,
@@ -187,8 +187,8 @@ async def get_requirement_validation(db: AsyncSession, pr_number: str) -> Requir
     deliberately a pure function of current state, matching how the
     frontend's Requirement Agent is described (Section 17 of the master
     plan): re-run, not a cached judgment that can go stale silently.
-    Phase 5 replaces this rule-based version with a real LLM extraction
-    pass; the return shape doesn't change.
+    A future LLM extraction pass can replace this rule-based version; the
+    return shape doesn't change.
     """
     pr = await _get_orm_or_404(db, pr_number)
 
@@ -245,5 +245,25 @@ async def get_requisition_timeline(db: AsyncSession, pr_number: str) -> PRTimeli
             )
         )
 
-    entries.sort(key=lambda e: e.occurred_at)
+    from app.models.approval import ProcurementApproval
+    from app.models.supplier import Supplier
+
+    approval = (
+        await db.execute(select(ProcurementApproval).where(ProcurementApproval.requisition_id == pr.id))
+    ).scalar_one_or_none()
+    if approval is not None:
+        supplier = await db.get(Supplier, approval.supplier_id)
+        supplier_name = supplier.name if supplier else approval.supplier_id
+        override = " (overrides the recommendation)" if approval.overrides_recommendation else ""
+        entries.append(
+            PRTimelineEntry(
+                id=f"tl-approval-{approval.id}",
+                label="Decision approved",
+                description=f"{supplier_name} approved{override}. {approval.note}",
+                occurred_at=approval.approved_at,
+            )
+        )
+
+    # Seed rows and live rows can differ in tz-awareness on some backends.
+    entries.sort(key=lambda e: e.occurred_at if e.occurred_at.tzinfo else e.occurred_at.replace(tzinfo=UTC))
     return PRTimelineData(pr_id=pr.id, entries=entries)

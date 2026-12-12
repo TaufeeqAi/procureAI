@@ -20,7 +20,7 @@ class NotificationSeverity(enum.StrEnum):
 class Notification(Base):
     """
     Not in the master plan's original models/ list — added because the
-    frontend's Notification Center (Phase 1) needs a real backing table,
+    frontend's Notification Center needs a real backing table,
     and there was no more natural home for it than its own model. Same
     class of addition as `qualityRisks` on the frontend's
     ProcurementAiOpportunities type: a reasonable extension flagged

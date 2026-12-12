@@ -29,7 +29,7 @@ export interface RFQ {
   createdAt: ISODateTime;
 }
 
-export type MessageSender = "ELECON" | "SUPPLIER" | "AI_DRAFT";
+export type MessageSender = "BUYER" | "SUPPLIER" | "AI_DRAFT";
 
 export interface CommunicationMessage {
   id: string;

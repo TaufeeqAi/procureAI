@@ -17,9 +17,9 @@ import type { SupplierDetailData, SupplierShortlistCandidate } from "@/types/sup
 import type { QuoteComparisonData, QuoteComparisonRow } from "@/types/quote";
 
 /**
- * The mock "backend." Every page in this phase reads through these
- * functions rather than importing dataset files directly — the same
- * functions Phase 3 replaces with real `fetch` calls, per
+ * The original mock "backend," kept as a fixture layer. Pages now read
+ * through lib/api/queries.ts, which replaced these functions with real
+ * `fetch` calls, per
  * docs/architecture/roadmap.md ("mock.getPR() → api.getPR() with no
  * component changes"). Nothing here is async yet because there's nothing
  * to await; the signatures are deliberately synchronous rather than
@@ -163,7 +163,7 @@ export function getSupplierShortlistFor(prNumber: string): SupplierShortlistCand
       return {
         supplier,
         rank: index + 1,
-        aiScore: supplier.scoreBreakdown?.overall ?? 0,
+        deterministicScore: supplier.scoreBreakdown?.overall ?? 0,
         quotedUnitPrice: quote?.unitPrice,
         historicalMedianPrice: supplier.performance?.averageUnitPrice,
         reasons:
@@ -212,7 +212,9 @@ export function getQuoteComparisonFor(prNumber: string): QuoteComparisonData | u
       qualityAcceptanceRate: supplier?.performance?.qualityAcceptanceRate ?? 0,
       onTimeDeliveryRate: supplier?.performance?.onTimeDeliveryRate ?? 0,
       riskLevel: supplier?.riskLevel ?? "MEDIUM",
-      aiScore: supplier?.scoreBreakdown?.overall ?? 0,
+      deterministicScore: supplier?.scoreBreakdown?.overall ?? 0,
+      scoreConfigVersion: "supplier-score.v1",
+      riskScore: supplier?.riskLevel === "HIGH" ? 30 : supplier?.riskLevel === "MEDIUM" ? 65 : 100,
     };
   });
 

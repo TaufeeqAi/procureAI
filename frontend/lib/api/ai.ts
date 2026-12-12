@@ -7,8 +7,7 @@ import type {
 } from "@/types/ai";
 import type { ConfidenceBand } from "@/types/common";
 import type { WhatIfResponse } from "@/types/intelligence";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+import { BROWSER_API_BASE_URL as API_BASE_URL, apiErrorMessage } from "@/lib/api/browser";
 
 type StreamHandlers = {
   onEvent: (event: AIStreamEnvelope) => void;
@@ -80,7 +79,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = payload?.error?.message ?? `Request failed with HTTP ${response.status}`;
+    const message = apiErrorMessage(payload, `Request failed with HTTP ${response.status}`);
     throw new Error(message);
   }
   return payload as T;
@@ -107,7 +106,7 @@ export async function streamProcurementAI(
 
   if (!response.ok || !response.body) {
     const payload = await response.json().catch(() => null);
-    throw new Error(payload?.message ?? `AI stream failed with HTTP ${response.status}`);
+    throw new Error(apiErrorMessage(payload, `AI stream failed with HTTP ${response.status}`));
   }
 
   await readSSE(response.body, handlers, signal);
@@ -127,7 +126,7 @@ export async function getWhatIfScenario(
   });
   
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(payload?.message ?? `What-if request failed with HTTP ${response.status}`);
+  if (!response.ok) throw new Error(apiErrorMessage(payload, `What-if request failed with HTTP ${response.status}`));
   return payload as WhatIfResponse;
 }
 
@@ -141,7 +140,7 @@ export async function askProcurementAI(prNumber: string, requestPayload: AIQuest
   
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(payload?.message ?? `Question request failed with HTTP ${response.status}`);
+    throw new Error(apiErrorMessage(payload, `Question request failed with HTTP ${response.status}`));
   }
   
   return {

@@ -85,14 +85,14 @@ class RecommendationAlternative(CamelModel):
 
 
 class ProcurementRecommendation(CamelModel):
-    """Canonical Phase 3/4/5/6 recommendation contract.
+    """Canonical recommendation contract shared by the deterministic and AI paths.
 
     Important semantic boundary:
 
     - confidence currently carries the normalized deterministic
       procurement score for backward compatibility.
     - confidence is NOT Groq token probability.
-    - overall_score is deterministic Phase 4 truth.
+    - overall_score is deterministic truth.
     - dimensions are deterministic procurement dimensions.
     - reasons and trade_off may be AI interpretations.
     """

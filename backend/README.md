@@ -1,4 +1,4 @@
-# Elecon Procurement API — (FastAPI + PostgreSQL)
+# Procurement AI — Backend API (FastAPI + PostgreSQL)
 
 Replaces the frontend's mock persistence layer while preserving its
 conceptual model — see `docs/architecture/backend-contract-parity.md` for
@@ -8,7 +8,7 @@ the rule this whole backend is built around.
 
 FastAPI · SQLAlchemy 2.0 (async) · PostgreSQL 17 · asyncpg · Alembic ·
 Pydantic v2. Every version in `pyproject.toml` was checked against PyPI /
-the project's own release page this session — see `PHASE-3-SUMMARY.md` §
+the project's own release page — see `frontend/MILESTONE-3-SUMMARY.md` §
 Toolchain for exactly which ones and the few conservative-lower-bound
 exceptions.
 
@@ -64,7 +64,7 @@ backend/
 │   ├── schemas/              Pydantic schemas (CamelModel — see common.py)
 │   ├── services/              Business logic, one file per resource
 │   ├── calculations/          Deterministic pricing (ported from the frontend)
-│   └── integrations/           Reserved for Phase 5+ (email, ERP)
+│   └── integrations/           Reserved for email and ERP connectors
 ├── alembic/                  Async migration environment + versions/
 ├── seed/                     seed.py — the hero scenario as real rows
 └── tests/                    pytest — api/, services/, calculations/

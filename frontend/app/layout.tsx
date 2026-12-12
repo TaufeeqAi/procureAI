@@ -6,17 +6,17 @@ import "@/app/globals.css";
 /**
  * Fonts load via the `geist` npm package rather than `next/font/google`.
  * The package ships its font files locally — no network fetch at build
- * time — which is what broke Phase 0's font loader in restricted-egress
+ * time — which is what broke the original font loader in restricted-egress
  * CI. It also happens to be the correct visual match for the reference
  * screenshot's Vercel-style dashboard typography.
  */
 export const metadata: Metadata = {
   title: {
-    default: "Elecon Procurement AI",
-    template: "%s · Elecon Procurement AI",
+    default: "Procurement AI",
+    template: "%s · Procurement AI",
   },
   description:
-    "AI-assisted procurement intelligence and orchestration workspace for Elecon purchase officers.",
+    "AI-assisted procurement intelligence and orchestration workspace for purchase officers.",
 };
 
 export const viewport: Viewport = {

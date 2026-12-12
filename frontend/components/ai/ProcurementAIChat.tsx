@@ -6,6 +6,7 @@ import { Check, Copy, RotateCcw, Send } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { ChatMarkdown } from "@/components/ai/ChatMarkdown";
 import { askProcurementAI } from "@/lib/api/ai";
+import { browserRequest } from "@/lib/api/browser";
 import { cn } from "@/lib/utils/cn";
 
 interface Message {
@@ -78,7 +79,8 @@ export function ProcurementAIChat({ open, onClose }: ProcurementAIChatProps) {
   const lastUserTextRef = useRef<string | null>(null);
 
   // Detect if we're on a PR page (e.g., /requisitions/PR-2026-00983/decision)
-  const prMatch = pathname?.match(/\/requisitions\/(PR-\d{4}-\d{5})\//);
+  // Matches the PR overview (/requisitions/PR-…) as well as its tabs (/requisitions/PR-…/decision).
+  const prMatch = pathname?.match(/\/requisitions\/(PR-\d{4}-\d{5})(?:\/|$)/);
   const currentPrNumber = prMatch?.[1] ?? null;
   const isContextualMode = Boolean(currentPrNumber);
 
@@ -129,14 +131,10 @@ export function ProcurementAIChat({ open, onClose }: ProcurementAIChatProps) {
         answer = response.answer;
         mode = "contextual";
       } else {
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
-        const res = await fetch(`${apiBaseUrl}/ai/chat`, {
+        const data = await browserRequest<{ answer: string; mode: "contextual" | "general" }>("/ai/chat", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: textToSend }),
         });
-        if (!res.ok) throw new Error(`Assistant unavailable (HTTP ${res.status})`);
-        const data = await res.json();
         answer = data.answer;
         mode = data.mode;
       }

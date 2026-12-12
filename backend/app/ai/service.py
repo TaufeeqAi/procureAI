@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -30,9 +32,12 @@ from app.schemas.common import (
     EvidenceReference,
     RiskFlag,
 )
+from app.services.ai_run_service import finish_ai_run, models_used, start_ai_run
 from app.services.intelligence_service import (
     build_procurement_truth,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _confidence_band(score: float) -> str:
@@ -267,7 +272,7 @@ def _facts_payload(
     suppliers: dict[str, Supplier],
     truth,
 ) -> dict[str, Any]:
-    """Convert Phase 3/4 data into a serializable AI context.
+    """Convert persisted procurement data and deterministic truth into a serializable AI context.
 
     No SQLAlchemy objects cross the LangGraph boundary.
     """
@@ -533,7 +538,7 @@ def _recommendation(
 ) -> ProcurementRecommendation:
     """Create the public recommendation contract.
 
-    Deterministic Phase 4 facts remain authoritative.
+    Deterministic facts remain authoritative.
     Groq can explain those facts but cannot change
     the selected supplier or numeric score.
     """
@@ -546,7 +551,7 @@ def _recommendation(
 
     if truth.recommendation is None:
         raise AIOutputValidationError(
-            "Phase 4 did not produce a deterministic "
+            "The deterministic engine did not produce a "
             f"recommendation for '{pr_number}'."
         )
 
@@ -605,7 +610,7 @@ def _recommendation(
 
     # Existing API semantics:
     # confidence is a deterministic compatibility
-    # value derived from the Phase 4 truth engine.
+    # value derived from the deterministic truth engine.
     #
     # It is NOT model/token probability.
     confidence = (
@@ -757,7 +762,7 @@ def _recommendation(
 
 
 class ProcurementAIService:
-    """Application boundary for Phase 5/6 AI execution."""
+    """Application boundary for AI execution: streamed runs, blocking runs and grounded Q&A."""
 
     def ensure_configured(self) -> None:
         settings = get_ai_settings()
@@ -962,103 +967,37 @@ class ProcurementAIService:
         *,
         thread_id: str | None = None,
     ) -> ProcurementAIRunOut:
-        (
-            config,
-            _requisition,
-            truth,
-            facts,
-            initial,
-            run_id,
-            effective_thread_id,
-        ) = await self._prepare(
-            db,
-            pr_number,
-            thread_id,
-        )
+        """Run the pipeline to completion and return the validated result.
 
-        async with checkpoint_context(
-            config
-        ) as checkpointer:
-            graph = build_procurement_graph(
-                ai_settings=config.ai,
-                groq_api_key=config.groq_api_key,
-                gemini_api_key=config.gemini_api_key,
-                gemini_model=config.gemini_model,
-                checkpointer=checkpointer,
-            )
+        Consumes the same event stream the UI uses, so persistence, model
+        attribution and output validation behave identically on both paths.
+        """
+        async with aclosing(self.stream(db, pr_number, thread_id=thread_id)) as events:
+            async for item in events:
+                if item["type"] == "run.completed":
+                    return ProcurementAIRunOut.model_validate(item["data"]["run"])
+                if item["type"] == "run.failed":
+                    error = AIExecutionError(item["data"].get("message") or "Procurement AI run failed.")
+                    error.code = item["data"].get("code") or "ai_execution_failed"
+                    raise error
+        raise AIExecutionError(f"Procurement AI run for {pr_number} ended without a result.")
 
-            try:
-                result = await graph.ainvoke(
-                    initial,
-                    config={
-                        "configurable": {
-                            "thread_id": (
-                                effective_thread_id
-                            )
-                        }
-                    },
-                )
-            except Exception as exc:
-                raise AIExecutionError(
-                    "Procurement graph failed "
-                    f"for {pr_number}: {exc}"
-                ) from exc
+    @staticmethod
+    async def _record_start(db: AsyncSession, **kwargs: Any) -> None:
+        """Audit writes never break a run: failures are logged and rolled back."""
+        try:
+            await start_ai_run(db, **kwargs)
+        except Exception:
+            logger.exception("Could not record the start of AI run %s", kwargs.get("run_id"))
+            await db.rollback()
 
-        validate_agent_outputs(
-            result,
-            facts,
-        )
-
-        final = (
-            result.get(
-                "final_analysis"
-            )
-            or {}
-        )
-
-        recommendation = (
-            _recommendation(
-                truth,
-                facts,
-                final,
-                pr_number,
-            )
-        )
-
-        return ProcurementAIRunOut(
-            run_id=run_id,
-            thread_id=effective_thread_id,
-            pr_number=pr_number,
-            status="completed",
-            graph_version=(
-                config.ai.graph_version
-            ),
-            prompt_version=(
-                config.ai.prompt_version
-            ),
-            model=config.ai.model,
-            recommendation=(
-                recommendation.model_dump(
-                    mode="json",
-                    by_alias=True,
-                )
-            ),
-            negotiation=(
-                self._negotiation_payload(
-                    result.get(
-                        "negotiation"
-                    )
-                )
-            ),
-            activity=result.get(
-                "activity",
-                [],
-            ),
-            errors=result.get(
-                "errors",
-                [],
-            ),
-        )
+    @staticmethod
+    async def _record_finish(db: AsyncSession, **kwargs: Any) -> None:
+        try:
+            await finish_ai_run(db, **kwargs)
+        except Exception:
+            logger.exception("Could not record the outcome of AI run %s", kwargs.get("run_id"))
+            await db.rollback()
 
     async def stream(
         self,
@@ -1069,7 +1008,7 @@ class ProcurementAIService:
     ) -> AsyncIterator[dict]:
         (
             config,
-            _requisition,
+            requisition,
             truth,
             facts,
             initial,
@@ -1080,6 +1019,20 @@ class ProcurementAIService:
             pr_number,
             thread_id,
         )
+
+        requisition_id = requisition.id
+        await self._record_start(
+            db,
+            run_id=run_id,
+            requisition_id=requisition_id,
+            thread_id=effective_thread_id,
+            graph_version=config.ai.graph_version,
+            prompt_version=config.ai.prompt_version,
+        )
+        # Every activity event as streamed (started/complete/failed), which
+        # is what the persisted per-agent audit rows are built from.
+        streamed_activity: list[dict] = []
+        finished = False
 
         sequence = 0
 
@@ -1116,7 +1069,7 @@ class ProcurementAIService:
                 "prompt_version": (
                     config.ai.prompt_version
                 ),
-                "model": config.ai.model,
+                "model": config.gemini_model,
                 "detail": (
                     "Procurement AI run started."
                 ),
@@ -1256,11 +1209,10 @@ class ProcurementAIService:
                             )
                             == "activity"
                         ):
+                            streamed_activity.append(custom["activity"])
                             yield event(
                                 "activity",
-                                custom[
-                                    "activity"
-                                ],
+                                custom["activity"],
                             )
 
                     elif chunk_type == "updates":
@@ -1345,7 +1297,10 @@ class ProcurementAIService:
                 prompt_version=(
                     config.ai.prompt_version
                 ),
-                model=config.ai.model,
+                model=(
+                    models_used(final_state.get("activity", []))
+                    or config.gemini_model
+                ),
                 recommendation=(
                     recommendation.model_dump(
                         mode="json",
@@ -1369,6 +1324,16 @@ class ProcurementAIService:
                 ),
             )
 
+            finished = True
+            await self._record_finish(
+                db,
+                run_id=run_id,
+                requisition_id=requisition_id,
+                status="completed",
+                activity=streamed_activity,
+                recommendation=recommendation,
+            )
+
             yield event(
                 "run.completed",
                 {
@@ -1383,6 +1348,16 @@ class ProcurementAIService:
             raise
 
         except Exception as exc:
+            finished = True
+            await self._record_finish(
+                db,
+                run_id=run_id,
+                requisition_id=requisition_id,
+                status="failed",
+                activity=streamed_activity,
+                error_code=getattr(exc, "code", "ai_execution_failed"),
+                error_message=str(exc),
+            )
             yield event(
                 "run.failed",
                 {
@@ -1406,6 +1381,19 @@ class ProcurementAIService:
                     await task
                 except asyncio.CancelledError:
                     pass
+
+            if not finished:
+                # The client went away (or the consumer closed the stream)
+                # before the run finished; close the audit record anyway.
+                await self._record_finish(
+                    db,
+                    run_id=run_id,
+                    requisition_id=requisition_id,
+                    status="failed",
+                    activity=streamed_activity,
+                    error_code="cancelled",
+                    error_message="The stream was closed before the run finished.",
+                )
 
     async def ask(
         self,
@@ -1445,5 +1433,5 @@ class ProcurementAIService:
             evidence=refs,
             graph_version=config.ai.graph_version,
             prompt_version=config.ai.prompt_version,
-            model=config.ai.model,
+            model=agent.model_used or config.gemini_model,
         )

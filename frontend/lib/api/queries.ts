@@ -4,6 +4,7 @@ import { heroNegotiationDraft } from "@/lib/mock/ai-recommendations";
 import type {
   NavCounts,
   PRDetailData,
+  ApprovalRecord,
   PRTimelineData,
   ProcurementDashboardData,
   PurchaseRequisition,
@@ -244,8 +245,13 @@ export async function getAgentRunsFor(prNumber: string): Promise<AgentRun[]> {
   }
 }
 
-export async function listAllAgentRuns(): Promise<AgentRun[]> {
-  return apiGet<AgentRun[]>("/ai/activity");
+export async function getApprovalFor(prNumber: string): Promise<ApprovalRecord | undefined> {
+  try {
+    return await apiGet<ApprovalRecord>(`/requisitions/${encodePathSegment(prNumber)}/approval`);
+  } catch (error) {
+    if (isApiNotFound(error)) return undefined;
+    throw error;
+  }
 }
 
 export async function listSuppliers(): Promise<Supplier[]> {

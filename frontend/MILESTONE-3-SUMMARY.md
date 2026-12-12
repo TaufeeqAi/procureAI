@@ -1,6 +1,6 @@
-# Phase 3 — FastAPI + PostgreSQL
+# Milestone 3 — FastAPI + PostgreSQL
 
-**Delivered for:** Elecon Procurement Intelligence & Orchestration Platform
+**Delivered for:** Procurement AI — Procurement Intelligence & Orchestration Platform
 **Scope:** A real, working backend — FastAPI + async SQLAlchemy 2.0 +
 PostgreSQL — replacing the frontend's mock persistence layer while
 preserving its conceptual model exactly. The frontend itself is not yet
@@ -38,11 +38,11 @@ were used and resolved fine at install, but weren't checked against a
 primary source the way the eight above were. Calibrating verification
 depth to what the deliverable actually depends on at runtime — not
 pretending uniform certainty across fifteen packages — is the same
-discipline applied in Phase 1's npm research.
+discipline applied in Milestone 1's npm research.
 
 ## 2. Verified end-to-end — a real Postgres, not a mock
 
-This is the load-bearing claim of this phase, so here's the actual
+This is the load-bearing claim of this milestone, so here's the actual
 transcript, not a description of it:
 
 ```
@@ -76,7 +76,7 @@ $ curl http://localhost:8000/api/v1/requisitions/PR-2026-00983/decision
 ```
 
 Real camelCase JSON, straight off a real Postgres row, matching the exact
-hero-scenario numbers this project has carried since Phase 1. Also spot-
+hero-scenario numbers this project has carried since Milestone 1. Also spot-
 checked: `GET /api/v1/purchase-orders/PO-2026-001288` (frozen cost
 breakdown), `GET /api/v1/suppliers/SUP-ABC` (price history + transaction
 join, 4 and 3 rows respectively), and a 404 on a nonexistent PR returning
@@ -107,7 +107,7 @@ file. The load-bearing pieces:
   frontend's `types/*.ts`, plus two small tables
   (`SupplierPriceHistoryPoint`, `SupplierTransactionRecord`) added because
   the frontend mocked that data as flat arrays rather than deriving it
-  relationally — Phase 3 matches that, not more (see
+  relationally — Milestone 3 matches that, not more (see
   `docs/architecture/backend-contract-parity.md`).
 - **`CamelModel`** (`app/schemas/common.py`) — the alias-generator base
   every schema inherits from, making `pr_number` in Python arrive as
@@ -129,7 +129,7 @@ file. The load-bearing pieces:
   that could drift.
 - **13 passing tests** across API, service, and calculation layers.
 
-## 4. Real bugs caught during this phase (by running the code, not reading it)
+## 4. Real bugs caught during this milestone (by running the code, not reading it)
 
 1. **Invalid `selectinload` chaining with string arguments.** An early
    draft wrote `selectinload(RFQModel.recipients).selectinload("supplier")`
@@ -180,25 +180,25 @@ regression test (`test_half_boundary_rounds_like_javascript_math_round`)
 exists specifically because the hero scenario itself doesn't exercise
 this path.
 
-## 6. Scope boundary — what Phase 3 deliberately does not include
+## 6. Scope boundary — what Milestone 3 deliberately does not include
 
 - **The frontend is not wired to this API yet.** Every frontend page still
   reads from `lib/mock/queries.ts`. Wiring them is the natural next step,
   kept separate so a backend bug and a frontend-integration bug are never
   the same debugging session.
-- **No authentication.** Explicitly out of this phase's scope per the
+- **No authentication.** Explicitly out of this milestone's scope per the
   master plan; `app/api/deps.py` has an explicit note on where a
   `CurrentUser` dependency belongs once it exists.
 - **No deterministic truth engine beyond pricing.** Supplier scores and
   What-if calculations are still seeded values, not computed — that's
-  Phase 4's `supplier_score.py` and `what_if.py`.
+  Milestone 4's `supplier_score.py` and `what_if.py`.
 - **Dashboard narrative text is templated, not AI-generated**, and
-  deliberately reads differently from the frontend's Phase 1 mock copy —
+  deliberately reads differently from the frontend's Milestone 1 mock copy —
   see `docs/architecture/backend-contract-parity.md` for why matching
   that copy exactly would have meant faking AI-generated-looking text
   from an f-string.
 
-## 7. Phase 3 exit checklist
+## 7. Milestone 3 exit checklist
 
 - [x] Real PostgreSQL migration generated via autogenerate and applied —
       not hand-written against a guess at the schema
@@ -216,13 +216,13 @@ this path.
 - [x] Docker Compose path provided for reproducible setup without manual
       Postgres installation
 
-## 8. Handing off to Phase 4
+## 8. Handing off to Milestone 4
 
-`app/calculations/pricing.py` is the template Phase 4's
+`app/calculations/pricing.py` is the template Milestone 4's
 `supplier_score.py` and `what_if.py` should follow: one pure function,
 one place it's called from, a docstring naming which frontend file it
 ports, and a test that would fail if the two implementations ever
-silently disagreed. The `_round_half_up` discovery in this phase is worth
+silently disagreed. The `_round_half_up` discovery in this milestone is worth
 re-checking for: any new formula ported from `frontend/lib/utils/` should
 be checked against JavaScript's actual arithmetic semantics, not assumed
 identical to Python's.

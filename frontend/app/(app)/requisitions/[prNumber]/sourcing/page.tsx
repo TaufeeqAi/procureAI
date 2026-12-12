@@ -137,6 +137,7 @@ export default async function SourcingPage({ params }: { params: Promise<{ prNum
 
       {/* Sourcing Workspace */}
       <SourcingWorkspace
+        prNumber={prNumber}
         candidates={candidates}
         recipients={recipients}
         materialName={requisition.material.materialName}

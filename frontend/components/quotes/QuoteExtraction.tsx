@@ -1,13 +1,23 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { AIActionButton } from "@/components/ai/AIActionButton";
-import { EXTRACTION_PIPELINE } from "@/lib/mock/agent-pipeline";
+import { browserRequest } from "@/lib/api/browser";
 import { formatPercent } from "@/lib/utils/format";
 import type { Quote } from "@/types/quote";
 
-export function QuoteExtraction({ quote }: { quote: Quote }) {
+export function QuoteExtraction({ quote: initialQuote }: { quote: Quote }) {
+  const [quote, setQuote] = useState(initialQuote);
+
+  // There is no document-extraction service behind this screen yet, so the
+  // action reloads the extracted fields from the system of record rather
+  // than pretending to re-run extraction.
+  const reloadFields = useCallback(async () => {
+    setQuote(await browserRequest<Quote>(`/quotes/${encodeURIComponent(quote.quoteReference)}`));
+  }, [quote.quoteReference]);
+
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
@@ -16,10 +26,10 @@ export function QuoteExtraction({ quote }: { quote: Quote }) {
           <p className="entity-code text-sm text-ink-primary">{quote.sourceDocumentName}</p>
         </div>
         <AIActionButton
-          label="Re-extract fields"
-          pendingLabel="Extracting…"
-          successLabel="Re-extracted"
-          onRun={() => new Promise((resolve) => setTimeout(resolve, EXTRACTION_PIPELINE[0]!.durationMs))}
+          label="Reload fields"
+          pendingLabel="Reloading…"
+          successLabel="Up to date"
+          onRun={reloadFields}
         />
       </div>
       <div>

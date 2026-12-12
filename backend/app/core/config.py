@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Elecon Procurement AI"
+    app_name: str = "Procurement AI"
     api_v1_prefix: str = "/api/v1"
     environment: str = "development"
     demo_mode: bool = True
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # workload per current benchmarks). Alembic's migration runner needs
     # its own sync-capable URL on the same database — see
     # alembic/env.py for why that's derived from this one, not duplicated.
-    database_url: str = "postgresql+asyncpg://elecon:elecon@localhost:5432/elecon_procurement"
+    database_url: str = "postgresql+asyncpg://procurement:procurement@localhost:5432/procurement_ai"
 
     # Comma-separated in the environment, parsed to a list here so FastAPI's
     # CORS middleware gets a real list without callers needing to know the
@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # ----------------------------------------------------------------------
-    # Phase 5 & 6: AI and LangGraph Configuration
+    # AI and LangGraph configuration
     # ----------------------------------------------------------------------
     langsmith_api_key: str | None = None
     langsmith_tracing: bool = False
@@ -56,9 +56,9 @@ class Settings(BaseSettings):
     groq_max_retries: int = 2
     
     ai_graph_version: str = "procurement-graph.v1"
-    ai_prompt_version: str = "procurement-prompts.v1"
+    ai_prompt_version: str = "procurement-prompts.v2"
     
-    # Phase 6: Real AI UX Streaming Configuration
+    # AI streaming configuration
     ai_ux_stream_heartbeat_seconds: float = 15.0
 
     @property

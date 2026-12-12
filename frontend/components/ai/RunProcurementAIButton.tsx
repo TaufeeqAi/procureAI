@@ -8,18 +8,18 @@ interface Props {
   prNumber: string;
 }
 
-/** Small reusable Phase 6 trigger for secondary surfaces. */
+/** Small reusable AI-analysis trigger for secondary surfaces. */
 export function RunProcurementAIButton({ prNumber }: Props) {
   const ai = useProcurementAI(prNumber);
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <Button variant="primary" size="sm" onClick={() => void ai.start()} disabled={ai.phase === "running"}>
+      <Button variant="primary" size="sm" onClick={() => void ai.start()} disabled={ai.status === "running"}>
         <BrainCircuit className="mr-1.5 h-3.5 w-3.5" />
-        {ai.phase === "running" ? "Running AI analysis…" : "Run AI analysis"}
+        {ai.status === "running" ? "Running AI analysis…" : "Run AI analysis"}
       </Button>
-      {ai.phase === "running" && ai.activity.length > 0 && (
-        <p className="max-w-sm text-right text-[10px] text-steel-light">
+      {ai.status === "running" && ai.activity.length > 0 && (
+        <p className="max-w-sm text-right text-[10px] text-ink-tertiary">
           {ai.activity.at(-1)?.label}: {ai.activity.at(-1)?.detail}
         </p>
       )}
