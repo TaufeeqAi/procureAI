@@ -4,23 +4,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.ai import AgentRun, PolicyCheck, ProcurementRecommendation, RecommendationAlternative, RecommendationDimensions, RiskFlag, ScoreDimension
 from app.schemas.common import EvidenceReference
+from app.services import ai_run_service
 from app.services.intelligence_service import build_procurement_truth
 from app.models.ai_recommendation import AgentRun as AgentRunModel
 from app.models.requisition import Requisition
 
 
 async def get_recommendation(db: AsyncSession, pr_number: str) -> ProcurementRecommendation | None:
-    """Phase 4 recommendation envelope backed by deterministic truth.
+    """The requisition's current recommendation.
 
-    The response shape remains stable for the frontend. ``reasons`` are
-    deterministic explanations in Phase 4. Phase 5 may replace the prose
-    generation while retaining the calculated dimensions and evidence.
+    Prefers the AI-explained recommendation stored by the latest successful
+    live run, as long as it still agrees with the deterministic engine (same
+    winning supplier and score). Otherwise — no live run yet, or quotes have
+    changed since — returns the deterministic recommendation, whose
+    ``reasons`` are the engine's own rationale.
     """
     truth = await build_procurement_truth(db, pr_number)
     rec = truth.recommendation
     if rec is None:
         return None
     winner = next(item for item in truth.suppliers if item.supplier_id == rec.supplier_id)
+
+    live = await ai_run_service.get_live_recommendation(db, truth.pr_id)
+    if (
+        live is not None
+        and live.supplier_id == rec.supplier_id
+        and abs(live.overall_score - rec.overall_score) < 1e-6
+    ):
+        return ai_run_service.recommendation_from_row(live, pr_id=truth.pr_id, supplier_name=winner.supplier_name)
+
     runner = truth.suppliers[1:3]
     evidence = [
         EvidenceReference(

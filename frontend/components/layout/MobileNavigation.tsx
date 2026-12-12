@@ -28,7 +28,7 @@ export function MobileNavigation({ open, onClose, counts }: MobileNavigationProp
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
-          <span className="text-sm font-semibold text-ink-primary">Elecon Procurement AI</span>
+          <span className="text-sm font-semibold text-ink-primary">Procurement AI</span>
           <button type="button" onClick={onClose} aria-label="Close navigation" className="rounded-md p-1.5 text-ink-secondary hover:bg-surface-raised">
             <X className="h-4.5 w-4.5" />
           </button>

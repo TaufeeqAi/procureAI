@@ -1,6 +1,6 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, String, Text
@@ -27,10 +27,9 @@ class RecommendationState(enum.StrEnum):
 
 
 class AgentKind(enum.StrEnum):
-    """Mirrors frontend/types/ai.ts `AgentKind` — kept in sync with
-    backend/app/ai/agents/*.py once Phase 5 introduces the real agents;
-    see docs/architecture/ai-interaction-layer.md on the frontend side for
-    why this list must not drift between the two."""
+    """Mirrors frontend/types/ai.ts `AgentKind` and the agents in
+    backend/app/ai/agents/*.py; see docs/architecture/ai-interaction-layer.md
+    for why this list must not drift between the two."""
 
     REQUIREMENT_AGENT = "REQUIREMENT_AGENT"
     SUPPLIER_INTELLIGENCE_AGENT = "SUPPLIER_INTELLIGENCE_AGENT"
@@ -51,15 +50,48 @@ class AgentRunStatus(enum.StrEnum):
     FAILED = "FAILED"
 
 
+class AIRunStatus(enum.StrEnum):
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class AIRun(Base):
+    """
+    Audit header for one execution of the procurement agent pipeline.
+
+    Every agent step (`AgentRun`) and the recommendation a successful run
+    produces point back here, so an auditor can answer "which model, graph
+    and prompt version produced this recommendation, and did it succeed?"
+    from the database alone.
+    """
+
+    __tablename__ = "ai_runs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), index=True)
+    thread_id: Mapped[str] = mapped_column(String(200))
+    status: Mapped[AIRunStatus] = mapped_column(Enum(AIRunStatus), default=AIRunStatus.RUNNING)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    graph_version: Mapped[str] = mapped_column(String(100))
+    prompt_version: Mapped[str] = mapped_column(String(100))
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    requisition: Mapped["Requisition"] = relationship()
+    agent_runs: Mapped[list["AgentRun"]] = relationship(back_populates="run")
+
+
 class AIRecommendation(Base):
     """
-    One recommendation per requisition today (`uselist=False` on the
-    Requisition side) — matches the product's current shape, where a PR
-    gets re-analyzed in place rather than accumulating a history of
-    recommendations. If Phase 6+ needs recommendation history (e.g. to
-    show "confidence changed from 88% to 93% after new quote data"), that
-    is a schema change here, not a frontend one — the frontend's
-    `ProcurementRecommendation` type has no history concept to preserve.
+    One recommendation per requisition (`uselist=False` on the Requisition
+    side): a PR is re-analyzed in place rather than accumulating a history
+    of recommendations. Rows written by a live AI run carry `run_id`; rows
+    without one are seed data. Recommendation history (e.g. "confidence
+    changed from 88% to 93% after new quote data") would be a schema change
+    here, not a frontend one.
     """
 
     __tablename__ = "ai_recommendations"
@@ -85,6 +117,9 @@ class AIRecommendation(Base):
     policy_checks: Mapped[list[dict]] = mapped_column(JSON, default=list)
     alternatives: Mapped[list[dict]] = mapped_column(JSON, default=list)
 
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("ai_runs.id"), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 
     requisition: Mapped["Requisition"] = relationship(back_populates="ai_recommendation")
@@ -102,7 +137,12 @@ class AgentRun(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     output_href: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
+    # Null for seed data; set for every step recorded from a live AI run.
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("ai_runs.id"), nullable=True, index=True)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     requisition: Mapped["Requisition"] = relationship(back_populates="agent_runs")
+    run: Mapped["AIRun | None"] = relationship(back_populates="agent_runs")

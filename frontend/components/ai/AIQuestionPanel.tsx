@@ -24,7 +24,7 @@ import { ChatMarkdown } from "@/components/ai/ChatMarkdown";
 import { cn } from "@/lib/utils/cn";
 import type { AIQuestionExchange } from "@/types/ai";
 
-/** Suggestion taxonomy — every question is answerable from the Phase 4/5 facts payload. */
+/** Suggestion taxonomy — every question is answerable from the deterministic facts payload. */
 type SuggestionCategory = "Decision" | "Risk" | "Commercial" | "Evidence";
 
 interface Suggestion {

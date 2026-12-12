@@ -1,7 +1,7 @@
 [project]
-name = "elecon-procurement-api"
+name = "procurement-ai-api"
 version = "0.1.0"
-description = "Elecon Procurement Intelligence & Orchestration Platform — FastAPI + PostgreSQL backend."
+description = "Procurement AI — procurement intelligence & orchestration platform (FastAPI + PostgreSQL backend)."
 requires-python = ">=3.12"
 readme = "README.md"
 

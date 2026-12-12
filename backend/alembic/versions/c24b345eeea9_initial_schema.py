@@ -255,7 +255,7 @@ def upgrade() -> None:
     op.create_table('communication_messages',
     sa.Column('id', sa.String(length=36), nullable=False),
     sa.Column('recipient_id', sa.String(length=36), nullable=False),
-    sa.Column('sender', sa.Enum('ELECON', 'SUPPLIER', 'AI_DRAFT', name='messagesender'), nullable=False),
+    sa.Column('sender', sa.Enum('BUYER', 'SUPPLIER', 'AI_DRAFT', name='messagesender'), nullable=False),
     sa.Column('body', sa.Text(), nullable=False),
     sa.Column('sent_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('requires_approval', sa.Boolean(), nullable=False),

@@ -1,7 +1,7 @@
 /**
- * Server-side HTTP client for the Phase 3 FastAPI backend.
+ * Server-side HTTP client for the FastAPI backend.
  *
- * Phase 3.5 keeps transport concerns in one place. Route components and
+ * Transport concerns live in one place. Route components and
  * domain query functions should only think in procurement concepts; they do
  * not build URLs, parse error envelopes, or manage request timeouts.
  */
@@ -84,12 +84,12 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
 }
 
 /**
- * GET JSON from the Phase 3 API.
+ * GET JSON from the API.
  *
  * Reads deliberately use `no-store`: this prototype is a procurement
  * workspace and stale server-rendered values are more dangerous than a
- * slightly slower read. Phase 6 can introduce explicit cache/revalidation
- * semantics once the mutation model exists.
+ * slightly slower read. Explicit cache/revalidation semantics can follow
+ * once the mutation model grows beyond approvals.
  */
 export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   const normalizedPath = path.replace(/^\/+/, "");

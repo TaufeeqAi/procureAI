@@ -84,15 +84,3 @@ export interface SupplierShortlistCandidate {
   historicalMedianPrice?: Money;
   reasons: string[];
 }
-
-
-/** A single ranked candidate on the Supplier Intelligence screen. Distinct
- *  from `Supplier` because it is scoped to one PR's shortlisting run. */
-export interface SupplierShortlistCandidate {
-  supplier: Supplier;
-  rank: number;
-  deterministicScore: number; // <-- CHANGED from aiScore
-  quotedUnitPrice?: Money;
-  historicalMedianPrice?: Money;
-  reasons: string[];
-}

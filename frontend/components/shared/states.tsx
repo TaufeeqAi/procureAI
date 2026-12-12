@@ -3,7 +3,7 @@ import { AlertTriangle, Ban, Inbox, Loader2, RefreshCw, ShieldAlert } from "luci
 import { Button } from "@/components/ui/Button";
 
 /**
- * The reusable non-happy-path states named in the Phase 1 build plan
+ * The reusable non-happy-path states named in the original build plan
  * (Loading / Empty / Error / Partial / AI-processing / Permission /
  * Conflict). Grouped in one file since each is a small, related export —
  * splitting these into seven files would add navigation cost with no

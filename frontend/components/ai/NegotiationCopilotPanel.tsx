@@ -7,7 +7,7 @@ import type { NegotiationDraft } from "@/types/ai";
 
 /**
  * The draft here is never sent from this panel directly to a real
- * outbound channel — Phase 1 has no email integration, and per
+ * outbound channel — there is no email integration yet, and per
  * docs/architecture/ai-ux.md, an AI-authored outbound message always
  * requires an explicit human send step regardless of how that step is
  * eventually wired up.

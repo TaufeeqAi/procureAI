@@ -4,14 +4,16 @@ import type {
   EvidenceItem,
   EvidenceReference,
   ISODateTime,
+  Money,
   RiskLevel,
   Severity,
 } from "./common";
+import type { WhatIfWeights } from "./intelligence";
 import type { SupplierScoreBreakdown } from "./supplier";
 
 /**
  * The six-agent AI workforce. Keep this list in sync with
- * backend/app/ai/agents/*.py once Phase 5 introduces the real agents —
+ * backend/app/ai/agents/*.py —
  * the frontend's AI Activity screen (Page 18 / /ai) is keyed off these
  * identifiers.
  */
@@ -104,9 +106,9 @@ export interface ProcurementRecommendation {
 }
 
 export interface NegotiationTargetRange {
-  low: { currency: string; amount: number };
-  high: { currency: string; amount: number };
-  benchmark: { currency: string; amount: number };
+  low: Money;
+  high: Money;
+  benchmark: Money;
   variancePercent: number;
 }
 
@@ -129,8 +131,8 @@ export interface AIGeneratedNegotiationDraft {
   evidenceIds: string[];
 }
 
-export type WhatIfWeightKey = "price" | "quality" | "delivery" | "commercial" | "risk";
-export interface WhatIfWeights extends Record<WhatIfWeightKey, number> {}
+/** Weights are defined once, in types/intelligence.ts, and shared here. */
+export type WhatIfWeightKey = keyof WhatIfWeights;
 
 export interface WhatIfScenarioResult {
   supplierId: string;
@@ -174,6 +176,8 @@ export interface AIActivityEntry {
   detail: string;
   status: AIActivityStatus;
   severity?: Severity;
+  /** The model that produced this step's output (set on completion). */
+  model?: string | null;
   timestamp: string;
 }
 
@@ -199,7 +203,7 @@ export interface ProcurementAIRun {
   errors: Array<Record<string, unknown>>;
 }
 
-// --- Phase 6 SSE & Q&A Contracts ---
+// --- Streaming (SSE) and Q&A contracts ---
 
 export type AIStreamEventType = "run.started" | "activity" | "run.completed" | "run.failed" | "heartbeat";
 
@@ -232,7 +236,7 @@ export interface AIQuestionRequest {
   threadId?: string;
 }
 
-// --- Preserved Phase 3/4 Contracts ---
+// --- Recommendation and agent-run contracts ---
 
 export interface AIAskQuestion {
   id: string;

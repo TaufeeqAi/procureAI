@@ -14,7 +14,7 @@ export const heroThreads: SupplierResponseThread[] = [
     messages: [
       {
         id: "msg-abc-1",
-        sender: "ELECON",
+        sender: "BUYER",
         body: "Please confirm availability of 200 units of BH-2045 by 25 September 2026.",
         sentAt: "2026-09-01T09:32:00+05:30",
       },
@@ -40,13 +40,13 @@ export const heroThreads: SupplierResponseThread[] = [
     messages: [
       {
         id: "msg-xyz-1",
-        sender: "ELECON",
+        sender: "BUYER",
         body: "Please confirm availability of 200 units of BH-2045 by 25 September 2026.",
         sentAt: "2026-09-01T09:32:00+05:30",
       },
       {
         id: "msg-xyz-2",
-        sender: "ELECON",
+        sender: "BUYER",
         body: "Following up — could you share your quotation for BH-2045 this week?",
         sentAt: "2026-09-03T09:00:00+05:30",
       },
@@ -72,7 +72,7 @@ export const heroThreads: SupplierResponseThread[] = [
     messages: [
       {
         id: "msg-pqr-1",
-        sender: "ELECON",
+        sender: "BUYER",
         body: "Please confirm availability of 200 units of BH-2045 by 25 September 2026.",
         sentAt: "2026-09-01T09:32:00+05:30",
       },

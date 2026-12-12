@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import desc, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.errors import (
@@ -20,8 +18,8 @@ from app.ai.schemas import AIQuestionRequest, AIQuestionResponse, ProcurementAIR
 from app.ai.service import ProcurementAIService
 from app.core.database import get_db
 from app.core.exceptions import AppError
-from app.models.ai_recommendation import AIRecommendation
 from app.models.requisition import Requisition
+from app.services import ai_run_service
 
 router = APIRouter(
     prefix="/ai",
@@ -101,7 +99,6 @@ async def stream_procurement_ai(
             code="ai_not_configured",
         ) from exc
 
-    # ✅ FIX: Query by pr_number, NOT by primary key (id)
     requisition_check = await db.execute(
         select(Requisition).where(Requisition.pr_number == pr_number)
     )
@@ -194,38 +191,9 @@ async def ask_procurement_ai(
 @router.get("/activity")
 async def get_ai_activity(
     db: DbSession,
-    limit: int = 50,
-    days: int = 30,
+    limit: int = Query(default=50, ge=1, le=500),
+    days: int = Query(default=30, ge=1, le=365),
 ):
-    """Get recent AI agent activity across all PRs."""
-    cutoff_date = datetime.now() - timedelta(days=days)
-    
-    # ✅ FIX: Use joinedload to eagerly fetch the requisition relationship 
-    # in the same query, preventing async lazy-loading (MissingGreenlet) errors.
-    stmt = (
-        select(AIRecommendation)
-        .options(joinedload(AIRecommendation.requisition))
-        .where(AIRecommendation.generated_at >= cutoff_date)
-        .order_by(desc(AIRecommendation.generated_at))
-        .limit(limit)
-    )
-    
-    result = await db.execute(stmt)
-    # .unique() is required when using joinedload to deduplicate the primary entity
-    recommendations = result.scalars().unique().all()
-    
-    activities = []
-    for rec in recommendations:
-        pr_number = rec.requisition.pr_number if rec.requisition else "Unknown"
-        activities.append({
-            "id": rec.id,
-            "pr_number": pr_number,
-            "agent": "procurement_analyst",
-            "label": "Procurement Analyst",
-            "status": "complete",
-            # ✅ FIX: Use valid columns (overall_score, confidence) instead of non-existent 'recommendation'
-            "detail": f"Recommendation generated for {pr_number}. Overall score: {rec.overall_score:.1f}, Confidence: {rec.confidence*100:.0f}%.",
-            "timestamp": rec.generated_at.isoformat() if rec.generated_at else datetime.now().isoformat(),
-        })
-    
+    """Agent steps recorded by live AI runs across all requisitions, newest first."""
+    activities = await ai_run_service.list_recent_activity(db, limit=limit, days=days)
     return {"activities": activities, "total": len(activities)}

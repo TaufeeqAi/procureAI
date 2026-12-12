@@ -14,7 +14,7 @@ export interface PRWorkspaceTabsProps {
  * Sourcing / Communication / Quotes / Decision / Approval / Timeline). This
  * is navigation, not domain content — it stays in components/layout rather
  * than components/procurement, which is reserved for data-rendering
- * components that arrive in Phase 1.
+ * components.
  */
 export function PRWorkspaceTabs({ prNumber }: PRWorkspaceTabsProps) {
   const pathname = usePathname();

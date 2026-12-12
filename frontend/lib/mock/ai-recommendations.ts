@@ -99,7 +99,7 @@ export const heroNegotiationDraft: NegotiationDraft = {
     variancePercent: 5.4,
   },
   draftMessage:
-    "Dear ABC Precision,\n\nThank you for your quotation. Considering the requested quantity of 200 units and our previous procurement history, please review whether you can offer a revised price of ₹1,140 per unit while maintaining the proposed delivery date.\n\nRegards,\nElecon Procurement",
+    "Dear ABC Precision,\n\nThank you for your quotation. Considering the requested quantity of 200 units and our previous procurement history, please review whether you can offer a revised price of ₹1,140 per unit while maintaining the proposed delivery date.\n\nRegards,\nProcurement Team",
   status: "DRAFT",
   generatedAt: "2026-09-04T10:25:00+05:30",
 };

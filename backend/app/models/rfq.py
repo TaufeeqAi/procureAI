@@ -26,7 +26,7 @@ class RFQRecipientStatus(enum.StrEnum):
 
 
 class MessageSender(enum.StrEnum):
-    ELECON = "ELECON"
+    BUYER = "BUYER"
     SUPPLIER = "SUPPLIER"
     AI_DRAFT = "AI_DRAFT"
 

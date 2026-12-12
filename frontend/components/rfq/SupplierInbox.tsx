@@ -91,11 +91,11 @@ export function SupplierInbox({ threads, rfqLabelByThreadId }: SupplierInboxProp
               key={message.id}
               className={cn(
                 "rounded-md px-3 py-2 text-sm",
-                message.sender === "ELECON" ? "bg-canvas text-ink-secondary" : "bg-surface-raised text-ink-primary",
+                message.sender === "BUYER" ? "bg-canvas text-ink-secondary" : "bg-surface-raised text-ink-primary",
               )}
             >
               <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">
-                {message.sender === "ELECON" ? "Elecon" : "Supplier"}
+                {message.sender === "BUYER" ? "Buyer" : "Supplier"}
               </p>
               <p>{message.body}</p>
               <p className="mt-1 text-[11px] text-ink-tertiary">{formatDateTime(message.sentAt)}</p>

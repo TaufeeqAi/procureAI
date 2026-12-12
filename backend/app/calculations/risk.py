@@ -1,7 +1,7 @@
 """Deterministic procurement risk rules.
 
-Risk is intentionally explainable and rule-based in Phase 4. The future Risk
-Agent can summarize these findings but must not replace their source facts.
+Risk is intentionally explainable and rule-based. The Risk Agent can
+summarize these findings but must not replace their source facts.
 """
 
 from dataclasses import dataclass

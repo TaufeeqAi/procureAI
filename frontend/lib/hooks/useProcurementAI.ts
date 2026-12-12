@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { askProcurementAI, streamProcurementAI, normalizeRun } from "@/lib/api/ai";
 import type { AIActivityEntry, AIQuestionExchange, AIStreamEnvelope, ProcurementAIRun, AIAgentName } from "@/types/ai";
 
-type Phase = "idle" | "running" | "completed" | "failed" | "cancelled";
+export type AIRunStatus = "idle" | "running" | "completed" | "failed" | "cancelled";
 
 // Enterprise-grade defense: Safely resolve untrusted network payloads into strict union types.
 // If the backend sends an unexpected agent name, we fall back to "graph" to prevent UI crashes.
@@ -28,7 +28,7 @@ function resolveAgentName(raw: unknown): AIAgentName {
 }
 
 export function useProcurementAI(prNumber: string) {
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [status, setStatus] = useState<AIRunStatus>("idle");
   const [activity, setActivity] = useState<AIActivityEntry[]>([]);
   const [run, setRun] = useState<ProcurementAIRun | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,13 +39,13 @@ export function useProcurementAI(prNumber: string) {
   const cancel = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
-    setPhase((current) => current === "running" ? "cancelled" : current);
+    setStatus((current) => current === "running" ? "cancelled" : current);
   }, []);
 
   const reset = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
-    setPhase("idle");
+    setStatus("idle");
     setActivity([]);
     setRun(null);
     setError(null);
@@ -53,7 +53,7 @@ export function useProcurementAI(prNumber: string) {
 
   const handleEvent = useCallback((event: AIStreamEnvelope) => {
     if (event.type === "run.started") {
-      setPhase("running");
+      setStatus("running");
       return;
     }
     
@@ -63,6 +63,7 @@ export function useProcurementAI(prNumber: string) {
         label: string; 
         detail: string; 
         status: string; 
+        model: string | null;
         timestamp: string 
       }>;
       
@@ -74,6 +75,7 @@ export function useProcurementAI(prNumber: string) {
         label: String(raw.label ?? "Unknown Agent"),
         detail: String(raw.detail ?? ""),
         status: (raw.status === "complete" ? "complete" : raw.status === "failed" ? "failed" : "in_progress"),
+        model: raw.model ?? null,
         timestamp: String(raw.timestamp ?? event.timestamp),
       };
       
@@ -93,14 +95,14 @@ export function useProcurementAI(prNumber: string) {
     if (event.type === "run.completed") {
       const nextRun = normalizeRun((event.data.run ?? {}) as Record<string, unknown>);
       setRun(nextRun);
-      setPhase("completed");
+      setStatus("completed");
       return;
     }
     
     if (event.type === "run.failed") {
       const data = event.data as { message?: string };
       setError(data.message ?? "AI analysis failed.");
-      setPhase("failed");
+      setStatus("failed");
     }
   }, [prNumber]);
 
@@ -108,14 +110,14 @@ export function useProcurementAI(prNumber: string) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    setPhase("running");
+    setStatus("running");
     setActivity([]);
     setRun(null);
     setError(null);
     try {
       await streamProcurementAI(prNumber, { onEvent: handleEvent }, controller.signal);
       if (!controller.signal.aborted) {
-        setPhase((current) => {
+        setStatus((current) => {
           if (current === "running") {
             setError("Stream ended before a completion event.");
             return "failed";
@@ -125,10 +127,10 @@ export function useProcurementAI(prNumber: string) {
       }
     } catch (err) {
       if (controller.signal.aborted) {
-        setPhase("cancelled");
+        setStatus("cancelled");
       } else {
         setError(err instanceof Error ? err.message : "AI analysis failed.");
-        setPhase("failed");
+        setStatus("failed");
       }
     } finally {
       abortRef.current = null;
@@ -150,5 +152,5 @@ export function useProcurementAI(prNumber: string) {
     }
   }, [prNumber, run?.threadId]);
 
-  return { phase, activity, run, error, questions, asking, start, cancel, reset, ask };
+  return { status, activity, run, error, questions, asking, start, cancel, reset, ask };
 }

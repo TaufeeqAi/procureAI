@@ -63,10 +63,10 @@ class Supplier(Base):
     sample_size_transactions: Mapped[int] = mapped_column(Integer, default=0)
     performance_measured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # SupplierScoreBreakdown — deterministic truth-engine output (Phase 4
-    # ports app/calculations/supplier_score.py to actually compute these;
-    # for Phase 3 they're seeded values, never AI-generated — see
-    # docs/architecture/decisions/supplier-score.md on the frontend side).
+    # SupplierScoreBreakdown — deterministic truth-engine output. These
+    # columns hold seeded values; live scores are computed by
+    # app/calculations/supplier_score.py and are never AI-generated — see
+    # docs/architecture/decisions/supplier-score.md.
     score_overall: Mapped[float | None] = mapped_column(Float, nullable=True)
     score_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     score_quality: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -92,7 +92,7 @@ class SupplierPriceHistoryPoint(Base):
     per supplier, the same way lib/mock/queries.ts hand-authored this data
     as a literal array rather than deriving it from purchase-order
     history. A real derivation from PurchaseOrder + POLineItem rows is a
-    reasonable Phase 4+ enhancement; Phase 3 matches what the frontend
+    reasonable future enhancement; this table matches what the frontend
     already proved out, not more.
     """
 
@@ -111,7 +111,7 @@ class SupplierPriceHistoryPoint(Base):
 class SupplierTransactionRecord(Base):
     """Mirrors the frontend's `SupplierTransaction[]` — see
     SupplierPriceHistoryPoint's docstring for why this is a seeded flat
-    table rather than a PO/delivery derivation in Phase 3."""
+    table rather than a PO/delivery derivation."""
 
     __tablename__ = "supplier_transactions"
 

@@ -1,18 +1,20 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { SupplierCard } from "@/components/suppliers/SupplierCard";
 import { RFQComposer } from "@/components/rfq/RFQComposer";
 import { Drawer } from "@/components/ui/Drawer";
 import { AIEvidencePanel } from "@/components/ai/AIEvidencePanel";
 import { AIActionButton } from "@/components/ai/AIActionButton";
 import { Card, CardContent } from "@/components/ui/Card";
+import { browserRequest } from "@/lib/api/browser";
 import type { SupplierShortlistCandidate } from "@/types/supplier";
 import type { RFQRecipient } from "@/types/rfq";
 import type { EvidenceReference } from "@/types/common";
 
 export function SourcingWorkspace({
+  prNumber,
   candidates,
   recipients,
   materialName,
@@ -20,6 +22,7 @@ export function SourcingWorkspace({
   requiredDate,
   evidenceBySupplier,
 }: {
+  prNumber: string;
   candidates: SupplierShortlistCandidate[];
   recipients: RFQRecipient[];
   materialName: string;
@@ -28,6 +31,15 @@ export function SourcingWorkspace({
   evidenceBySupplier: Record<string, EvidenceReference[]>;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  // The ranking is computed live by the deterministic engine on every
+  // request. Recompute it (surfacing any backend error on the button),
+  // then re-render the server components so the shortlist reflects it.
+  const refreshRanking = useCallback(async () => {
+    await browserRequest(`/requisitions/${encodeURIComponent(prNumber)}/intelligence`);
+    router.refresh();
+  }, [prNumber, router]);
   const [viewedEvidence, setViewedEvidence] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [drawerSupplierId, setDrawerSupplierId] = useState<string | null>(null);
@@ -68,7 +80,7 @@ export function SourcingWorkspace({
             label="Refresh ranking"
             pendingLabel="Recomputing…"
             successLabel="Ranking refreshed"
-            onRun={async () => Promise.resolve()}
+            onRun={refreshRanking}
           />
         </div>
 

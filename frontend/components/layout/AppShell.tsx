@@ -16,8 +16,8 @@ export interface AppShellProps {
  * Full-width Header on top; Sidebar + main content as a row beneath it.
  * `counts` and `unreadNotifications` are fetched server-side in
  * app/(app)/layout.tsx and passed down — this client component never
- * reaches into the mock data layer itself, so swapping the data source in
- * Phase 3 touches the layout, not the shell.
+ * reaches into the data layer itself, so changing the data source touches
+ * the layout, not the shell.
  */
 export function AppShell({ children, counts, unreadNotifications }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);

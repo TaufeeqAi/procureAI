@@ -4,7 +4,7 @@ from typing import Literal
 from app.schemas.common import CamelModel
 
 RFQRecipientStatus = Literal["SENT", "DELIVERED", "OPENED", "RESPONDED", "PARTIAL", "NO_RESPONSE", "ESCALATED"]
-MessageSender = Literal["ELECON", "SUPPLIER", "AI_DRAFT"]
+MessageSender = Literal["BUYER", "SUPPLIER", "AI_DRAFT"]
 ExtractedFieldStatus = Literal["MATCHED", "CONFLICT", "MISSING"]
 ResponseCompleteness = Literal["COMPLETE", "PARTIAL", "AWAITING"]
 

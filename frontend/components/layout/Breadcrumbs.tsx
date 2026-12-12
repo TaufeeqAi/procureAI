@@ -13,7 +13,7 @@ export interface BreadcrumbsProps {
 /**
  * Pages pass their own trail explicitly (rather than the header inferring
  * it from the pathname) because a segment like `[prNumber]` needs a real
- * label — "PR-2026-00983" or, once Phase 1 lands, the material name — that
+ * label — "PR-2026-00983" or the material name — that
  * only the page has access to.
  */
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
