@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, utc_now
 from app.models.rfq import MessageSender
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ class CommunicationMessage(Base):
 
     sender: Mapped[MessageSender] = mapped_column(Enum(MessageSender))
     body: Mapped[str] = mapped_column(Text)
-    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     # True only for an unsent AI_DRAFT message — see
     # docs/architecture/ai-ux.md: an AI-authored outbound message always

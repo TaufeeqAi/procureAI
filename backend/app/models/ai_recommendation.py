@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, utc_now
 
 if TYPE_CHECKING:
     from app.models.requisition import Requisition
@@ -120,7 +120,7 @@ class AIRecommendation(Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("ai_runs.id"), nullable=True)
     model: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
-    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     requisition: Mapped["Requisition"] = relationship(back_populates="ai_recommendation")
 
@@ -141,7 +141,7 @@ class AgentRun(Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("ai_runs.id"), nullable=True, index=True)
     model: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     requisition: Mapped["Requisition"] = relationship(back_populates="agent_runs")

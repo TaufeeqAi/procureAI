@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.deps import DbSession
-from app.schemas.requisition import NavCounts, ProcurementDashboardData
+from app.schemas.requisition import NavCounts, NegotiationOpportunity, ProcurementDashboardData
 from app.services import dashboard_service, requisition_service, rfq_service
 
 router = APIRouter(tags=["dashboard"])
@@ -25,3 +25,15 @@ async def get_nav_counts(db: DbSession) -> NavCounts:
         exceptions=len([r for r in requisitions if r.exceptions]),
         supplier_inbox=await rfq_service.count_responded_recipients(db),
     )
+
+
+@router.get(
+    "/negotiation-opportunities",
+    response_model=list[NegotiationOpportunity],
+    response_model_by_alias=True,
+)
+async def get_negotiation_opportunities(db: DbSession) -> list[NegotiationOpportunity]:
+    """Quotes priced more than 3% above the supplier's historical average,
+    largest gap first. The dashboard's "Negotiations suggested" count is the
+    length of this list."""
+    return await dashboard_service.list_negotiation_opportunities(db)

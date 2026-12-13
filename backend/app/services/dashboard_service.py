@@ -11,10 +11,12 @@ from app.models.quote import Quote
 from app.models.requisition import Requisition
 from app.models.rfq import RFQ
 from app.models.supplier import Supplier
+from app.schemas.common import Money
 from app.schemas.requisition import (
     ActivityEvent,
     AIStandingBrief,
     AIStandingBriefPill,
+    NegotiationOpportunity,
     ProcurementAiOpportunities,
     ProcurementDashboardData,
     ProcurementDashboardSummary,
@@ -24,7 +26,7 @@ from app.schemas.requisition import (
 
 async def get_dashboard_data(db: AsyncSession) -> ProcurementDashboardData:
     requisitions = (await db.execute(select(Requisition))).scalars().all()
-    
+
     # Count all PRs that are not in a final 'COMPLETED' state
     open_prs = [pr for pr in requisitions if str(pr.status).upper() != "COMPLETED"]
     exceptions_count = len([pr for pr in requisitions if pr.exceptions])
@@ -35,7 +37,9 @@ async def get_dashboard_data(db: AsyncSession) -> ProcurementDashboardData:
     ready_recs = {r.requisition_id: r for r in recommendations if r.recommendation_state == "READY"}
     suppliers_by_id = {s.id: s for s in (await db.execute(select(Supplier))).scalars().all()}
 
-    pending_approval_prs = [pr for pr in requisitions if str(pr.status).upper() in ("ANALYSIS_READY", "AWAITING_APPROVAL")]
+    pending_approval_prs = [
+        pr for pr in requisitions if str(pr.status).upper() in ("ANALYSIS_READY", "AWAITING_APPROVAL")
+    ]
 
     summary = ProcurementDashboardSummary(
         open_prs=len(open_prs),
@@ -124,19 +128,58 @@ async def _build_decision_queue(db, requisitions, ready_recs, suppliers_by_id) -
     return tasks
 
 
+# A quote more than 3% above the supplier's own average unit price is worth
+# negotiating. Shared by the dashboard count and the list behind it, so the
+# two always agree.
+NEGOTIATION_THRESHOLD = 1.03
+
+
+def _worth_negotiating(quote: Quote, supplier: Supplier | None) -> bool:
+    benchmark = supplier.average_unit_price_amount if supplier else None
+    return bool(benchmark and quote.unit_price_amount and quote.unit_price_amount > benchmark * NEGOTIATION_THRESHOLD)
+
+
+async def list_negotiation_opportunities(db: AsyncSession) -> list[NegotiationOpportunity]:
+    query = select(Quote, Requisition).join(Requisition, Quote.requisition_id == Requisition.id)
+    rows = (await db.execute(query)).all()
+    suppliers_by_id = {s.id: s for s in (await db.execute(select(Supplier))).scalars().all()}
+
+    opportunities = []
+    for quote, requisition in rows:
+        supplier = suppliers_by_id.get(quote.supplier_id)
+        if not _worth_negotiating(quote, supplier):
+            continue
+        average = supplier.average_unit_price_amount
+        opportunities.append(
+            NegotiationOpportunity(
+                pr_number=requisition.pr_number,
+                material_name=requisition.material_name,
+                supplier_id=supplier.id,
+                supplier_name=supplier.name,
+                quote_reference=quote.quote_reference,
+                quoted_unit_price=Money(currency=quote.unit_price_currency, amount=quote.unit_price_amount),
+                average_unit_price=Money(
+                    currency=supplier.average_unit_price_currency or quote.unit_price_currency, amount=average
+                ),
+                variance_percent=round((quote.unit_price_amount - average) / average * 100, 1),
+            )
+        )
+    return sorted(opportunities, key=lambda item: (-item.variance_percent, item.pr_number, item.supplier_name))
+
+
 async def _build_ai_opportunities(db: AsyncSession, suppliers_by_id: dict) -> ProcurementAiOpportunities:
     quotes = (await db.execute(select(Quote))).scalars().all()
 
     negotiation_count = 0
     price_anomalies = 0
     estimated_savings = 0.0
-    
+
     for quote in quotes:
         supplier = suppliers_by_id.get(quote.supplier_id)
         benchmark = supplier.average_unit_price_amount if supplier else None
-        
+
         if benchmark and quote.unit_price_amount:
-            if quote.unit_price_amount > benchmark * 1.03:
+            if _worth_negotiating(quote, supplier):
                 negotiation_count += 1
             elif quote.unit_price_amount < benchmark:
                 quantity = quote.quantity or 1
@@ -147,10 +190,9 @@ async def _build_ai_opportunities(db: AsyncSession, suppliers_by_id: dict) -> Pr
             price_anomalies += 1
 
     deliveries = (await db.execute(select(Delivery))).scalars().all()
-    delivery_risks = len([
-        d for d in deliveries 
-        if str(d.risk_level).upper() in ("HIGH", "MEDIUM") or str(d.status).upper() == "AT_RISK"
-    ])
+    delivery_risks = len(
+        [d for d in deliveries if str(d.risk_level).upper() in ("HIGH", "MEDIUM") or str(d.status).upper() == "AT_RISK"]
+    )
 
     quality_risks = len(
         [

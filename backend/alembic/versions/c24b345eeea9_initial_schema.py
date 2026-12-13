@@ -332,3 +332,28 @@ def downgrade() -> None:
     op.drop_table('requisitions')
     op.drop_table('notifications')
     # ### end Alembic commands ###
+
+    # Postgres keeps enum types after their tables are gone; without this,
+    # upgrading again fails with 'type "..." already exists'.
+    for enum_name in _ENUM_TYPES:
+        sa.Enum(name=enum_name).drop(op.get_bind(), checkfirst=True)
+
+
+_ENUM_TYPES = (
+    'actorrole',
+    'agentkind',
+    'agentrunstatus',
+    'confidenceband',
+    'deliverystatus',
+    'deliverytimelinekey',
+    'messagesender',
+    'notificationseverity',
+    'postatus',
+    'prstatus',
+    'quotevalidationstatus',
+    'recommendationstate',
+    'responsecompleteness',
+    'rfqrecipientstatus',
+    'risklevel',
+    'supplierapprovalstatus',
+)

@@ -1,10 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.ai.errors import AIConfigurationError
 from app.ai.general_chat_service import GeneralChatService
 from app.api.deps import DbSession
 from app.core.exceptions import AppError
+from app.core.rate_limit import limit_ai_requests
 
 router = APIRouter(prefix="/ai", tags=["ai-chat"])
 
@@ -19,7 +20,7 @@ class ChatResponse(BaseModel):
     mode: str = "general"
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_ai_requests)])
 async def chat(request: ChatRequest, db: DbSession) -> ChatResponse:
     """Global assistant for portfolio-level questions (pending approvals,
     supplier risk, savings, dashboard KPIs). Per-requisition questions go to

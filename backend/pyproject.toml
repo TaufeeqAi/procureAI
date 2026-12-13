@@ -21,6 +21,7 @@ dependencies = [
     "langgraph==1.2.11",
     "langchain-google-genai==4.4.0",
     "langgraph-checkpoint-postgres==3.1.2",
+    "sentry-sdk>=3.1.0",
 ]
 
 [project.optional-dependencies]
@@ -28,7 +29,6 @@ dev = [
     "pytest>=9.1.0",
     "pytest-asyncio>=1.4.0",
     "httpx>=0.28.0",
-    "aiosqlite>=0.20.0",
     "ruff>=0.16.6",
 ]
 
@@ -41,6 +41,7 @@ packages = ["app"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 
 [tool.ruff]

@@ -1,7 +1,8 @@
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,9 @@ def _rename_query_params(url: str, renames: dict[str, str], drop: frozenset[str]
         if key not in drop
     ]
     return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
 
 
 class Settings(BaseSettings):
@@ -46,6 +50,20 @@ class Settings(BaseSettings):
     cors_origins_raw: str = "http://localhost:3000"
 
     log_level: str = "INFO"
+    # "json" writes one JSON object per line (with the request ID), which
+    # hosted log viewers can search; "text" is easier to read in a terminal.
+    log_format: Literal["text", "json"] = "text"
+
+    # Error reporting. Leave SENTRY_DSN empty to turn Sentry off.
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = 0.0
+
+    # Limits on the endpoints that call a language model, so strangers on
+    # the public demo can't use up the free model quota. See
+    # app/core/rate_limit.py.
+    ai_rate_limit_enabled: bool = True
+    ai_rate_limit_per_ip: str = "5/minute;40/day"
+    ai_rate_limit_global: str = "300/day"
 
     # ----------------------------------------------------------------------
     # AI and LangGraph configuration
@@ -73,6 +91,14 @@ class Settings(BaseSettings):
     # AI streaming configuration
     ai_ux_stream_heartbeat_seconds: float = 15.0
 
+    @field_validator("ai_rate_limit_per_ip", "ai_rate_limit_global")
+    @classmethod
+    def _check_rate_limit(cls, value: str) -> str:
+        from app.core.rate_limit import parse_rules
+
+        parse_rules(value)
+        return value
+
     @field_validator("database_url")
     @classmethod
     def _normalize_database_url(cls, value: str) -> str:
@@ -85,6 +111,33 @@ class Settings(BaseSettings):
                 value = "postgresql+asyncpg://" + value.removeprefix(prefix)
                 break
         return _rename_query_params(value, {"sslmode": "ssl"}, drop=frozenset({"channel_binding"}))
+
+    @model_validator(mode="after")
+    def _refuse_unsafe_production_config(self) -> "Settings":
+        """With ENVIRONMENT=production, stop at startup rather than run with a
+        setting that only shows up later: SQL echo flooding the logs, AI runs
+        failing for want of a key, or the browser's calls blocked by CORS."""
+        if not self.is_production:
+            return self
+
+        problems: list[str] = []
+        if self.debug:
+            problems.append("DEBUG must be false")
+        if not (self.gemini_api_key or self.groq_api_key):
+            problems.append("set GEMINI_API_KEY or GROQ_API_KEY")
+        host = urlsplit(self.database_url).hostname or ""
+        if host in _LOCAL_HOSTS:
+            problems.append("DATABASE_URL points at this machine; use the hosted database's URL")
+        if not any(urlsplit(origin).hostname not in _LOCAL_HOSTS for origin in self.cors_origins):
+            problems.append("CORS_ORIGINS_RAW must include the deployed frontend's URL")
+
+        if problems:
+            raise ValueError("Refusing to start with ENVIRONMENT=production: " + "; ".join(problems) + ".")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() == "production"
 
     @property
     def cors_origins(self) -> list[str]:

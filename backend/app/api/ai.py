@@ -18,6 +18,7 @@ from app.ai.schemas import AIQuestionRequest, AIQuestionResponse, ProcurementAIR
 from app.ai.service import ProcurementAIService
 from app.core.database import get_db
 from app.core.exceptions import AppError
+from app.core.rate_limit import limit_ai_requests
 from app.models.requisition import Requisition
 from app.services import ai_run_service
 
@@ -30,6 +31,9 @@ DbSession = Annotated[
     AsyncSession,
     Depends(get_db),
 ]
+
+# Every route that calls a language model; /ai/activity only reads the database.
+RATE_LIMITED = [Depends(limit_ai_requests)]
 
 
 class StreamQuery(BaseModel):
@@ -56,6 +60,7 @@ def _sse(
     "/procurement/{pr_number}",
     response_model=ProcurementAIRunOut,
     response_model_by_alias=True,
+    dependencies=RATE_LIMITED,
 )
 async def run_procurement_ai(
     pr_number: str,
@@ -82,7 +87,8 @@ async def run_procurement_ai(
 
 
 @router.post(
-    "/procurement/{pr_number}/stream"
+    "/procurement/{pr_number}/stream",
+    dependencies=RATE_LIMITED,
 )
 async def stream_procurement_ai(
     pr_number: str,
@@ -159,6 +165,7 @@ async def stream_procurement_ai(
     "/procurement/{pr_number}/ask",
     response_model=AIQuestionResponse,
     response_model_by_alias=True,
+    dependencies=RATE_LIMITED,
 )
 async def ask_procurement_ai(
     pr_number: str,

@@ -42,9 +42,11 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-Tests run against an in-memory SQLite database, not a live Postgres — see
-`tests/conftest.py`'s module docstring for why that's a deliberate choice
-and what it does and doesn't verify.
+Tests run against Postgres. Start it with `docker compose up -d postgres`;
+the suite creates and uses a separate database, `procurement_ai_test`. To use
+another server, set `TEST_DATABASE_URL` (the database name must end in
+`_test`, because the suite drops and recreates the schema). See
+`tests/conftest.py`.
 
 ## Connecting the frontend
 

@@ -1,3 +1,6 @@
+import pytest
+from pydantic import ValidationError
+
 from app.core.config import Settings
 
 LOCAL_URL = "postgresql+asyncpg://procurement:procurement@localhost:5432/procurement_ai"
@@ -31,3 +34,42 @@ def test_postgres_scheme_alias_is_accepted():
     settings = _settings("postgres://user:pw@db.example.com:5432/app")
 
     assert settings.database_url == "postgresql+asyncpg://user:pw@db.example.com:5432/app"
+
+
+PRODUCTION = {
+    "_env_file": None,
+    "environment": "production",
+    "debug": False,
+    "gemini_api_key": "key",
+    "database_url": "postgresql://user:pw@ep-cool-1.neon.tech/neondb?sslmode=require",
+    "cors_origins_raw": "https://procurenixai.vercel.app",
+}
+
+
+def test_complete_production_config_starts():
+    assert Settings(**PRODUCTION).is_production
+
+
+@pytest.mark.parametrize(
+    ("override", "problem"),
+    [
+        ({"debug": True}, "DEBUG must be false"),
+        ({"gemini_api_key": None, "groq_api_key": None}, "GEMINI_API_KEY or GROQ_API_KEY"),
+        ({"database_url": LOCAL_URL}, "DATABASE_URL points at this machine"),
+        ({"cors_origins_raw": "http://localhost:3000"}, "CORS_ORIGINS_RAW"),
+    ],
+)
+def test_unsafe_production_config_refuses_to_start(override, problem):
+    with pytest.raises(ValidationError, match=problem):
+        Settings(**{**PRODUCTION, **override})
+
+
+def test_development_config_is_not_checked():
+    settings = Settings(**{**PRODUCTION, "environment": "development", "debug": True, "gemini_api_key": None})
+
+    assert not settings.is_production
+
+
+def test_invalid_rate_limit_is_rejected():
+    with pytest.raises(ValidationError, match="Invalid rate limit"):
+        Settings(_env_file=None, ai_rate_limit_per_ip="lots")

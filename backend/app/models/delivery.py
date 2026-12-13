@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, utc_now
 from app.models.supplier import RiskLevel
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ class DeliveryException(Base):
     delivery_id: Mapped[str] = mapped_column(ForeignKey("deliveries.id"), index=True)
     severity: Mapped[RiskLevel] = mapped_column(Enum(RiskLevel))
     message: Mapped[str] = mapped_column(Text)
-    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     suggested_action_label: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     delivery: Mapped["Delivery"] = relationship(back_populates="exceptions")

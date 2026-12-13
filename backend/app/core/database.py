@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -27,6 +28,12 @@ AsyncSessionLocal = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
+
+
+def utc_now() -> datetime:
+    """Default for every timestamp column. The columns are `timestamptz`, so
+    the value must carry its time zone; `datetime.utcnow()` doesn't."""
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):

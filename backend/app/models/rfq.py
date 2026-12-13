@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, utc_now
 
 if TYPE_CHECKING:
     from app.models.communication import CommunicationMessage
@@ -45,7 +45,7 @@ class RFQ(Base):
     requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), index=True)
     material_name: Mapped[str] = mapped_column(String(200))
     due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     requisition: Mapped["Requisition"] = relationship(back_populates="rfqs")
     recipients: Mapped[list["RFQRecipient"]] = relationship(

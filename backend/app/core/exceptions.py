@@ -1,7 +1,10 @@
 import logging
 
+import sentry_sdk
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+
+from app.core.logging import REQUEST_ID_HEADER, request_id_var
 
 logger = logging.getLogger("app.exceptions")
 
@@ -54,7 +57,11 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"code": exc.code, "message": exc.message})
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": exc.code, "message": exc.message},
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -63,7 +70,13 @@ def register_exception_handlers(app: FastAPI) -> None:
         # an unhandled exception's message may contain internals (a SQL
         # fragment, a file path) that shouldn't reach the client.
         logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        # A no-op unless Sentry is configured (SENTRY_DSN).
+        sentry_sdk.capture_exception(exc)
+        # This handler runs outside RequestIdMiddleware, so the header is
+        # added here; the ID lets a user's error report be found in the logs.
+        request_id = request_id_var.get()
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"code": "internal_error", "message": "An unexpected error occurred."},
+            content={"code": "internal_error", "message": "An unexpected error occurred.", "requestId": request_id},
+            headers={REQUEST_ID_HEADER: request_id} if request_id else None,
         )

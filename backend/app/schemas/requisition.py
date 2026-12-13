@@ -87,6 +87,20 @@ class ProcurementAiOpportunities(CamelModel):
     estimated_savings: Money | None = None
 
 
+class NegotiationOpportunity(CamelModel):
+    """A quote priced well above the supplier's own historical average: the
+    rows behind the dashboard's "Negotiations suggested" count."""
+
+    pr_number: str
+    material_name: str
+    supplier_id: str
+    supplier_name: str
+    quote_reference: str
+    quoted_unit_price: Money
+    average_unit_price: Money
+    variance_percent: float
+
+
 class ActivityEvent(CamelModel):
     id: str
     message: str

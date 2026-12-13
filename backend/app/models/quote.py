@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, utc_now
 
 if TYPE_CHECKING:
     from app.models.requisition import Requisition
@@ -47,7 +47,7 @@ class Quote(Base):
     validation_status: Mapped[QuoteValidationStatus] = mapped_column(
         Enum(QuoteValidationStatus), default=QuoteValidationStatus.NEEDS_REVIEW
     )
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     # Landed cost is deliberately NOT stored here — it is always computed
     # on read by app/calculations/pricing.py from the fields above, the
