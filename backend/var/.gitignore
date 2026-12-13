@@ -1,0 +1,4 @@
+# Files the API writes while running locally, such as uploads
+# (STORAGE_BACKEND=local). Never committed.
+*
+!.gitignore

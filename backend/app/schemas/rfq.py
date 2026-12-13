@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.core.india import normalize_email, normalize_gstin
+from app.schemas.attachment import Attachment
 from app.schemas.common import CamelModel, Money
 
 RFQRecipientStatus = Literal[
@@ -152,6 +153,12 @@ class SupplierRFQView(CamelModel):
     privacy_notice: PrivacyNotice
     contact_name: str | None = None
     uploads_enabled: bool = False
+    # The buyer's drawings and specifications for this requisition.
+    drawings: list[Attachment] = []
+    # What the supplier has attached to their quote.
+    files: list[Attachment] = []
+    max_upload_mb: int = 10
+    accepted_files: list[str] = []
 
 
 _HSN = re.compile(r"^\d{4}(\d{2}){0,2}$")

@@ -3,11 +3,13 @@ from fastapi import APIRouter, Depends
 from app.api import (
     ai,
     approvals,
+    attachments,
     auth,
     chat,
     communications,
     dashboard,
     deliveries,
+    files,
     intelligence,
     internal,
     notifications,
@@ -33,6 +35,8 @@ api_router.include_router(organizations.router)
 api_router.include_router(supplier_portal.router)
 # Scheduled jobs (reminders), protected by CRON_SECRET.
 api_router.include_router(internal.router)
+# Locally stored files (development); the signed token is the credential.
+api_router.include_router(files.router)
 
 # Everything else acts on one company's data. Resolving the company here,
 # at include time, makes it the first dependency on every route below, so
@@ -48,6 +52,7 @@ for business_router in (
     suppliers.router,
     rfqs.router,
     quotes.router,
+    attachments.router,
     purchase_orders.router,
     deliveries.router,
     intelligence.router,

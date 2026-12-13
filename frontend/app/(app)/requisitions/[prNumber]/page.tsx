@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
+import { AttachmentsPanel } from "@/components/attachments/AttachmentsPanel";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { WorkflowStepper } from "@/components/procurement/ProcurementTimeline";
 import { RequirementPanel } from "@/components/procurement/RequirementPanel";
 import { PRStatusBadge } from "@/components/procurement/badges";
 import { ButtonLink } from "@/components/ui/Button";
 import { getCurrentOrganization } from "@/lib/api/organizations";
-import { getRequisitionDetail } from "@/lib/api/queries";
+import { getRequisitionDetail, listRequisitionFiles } from "@/lib/api/queries";
 import { formatDate } from "@/lib/utils/format";
 import { stateName } from "@/lib/constants/india";
 import { routes } from "@/lib/constants/routes";
@@ -19,7 +20,9 @@ export default async function RequisitionOverviewPage({ params }: { params: Prom
   const { prNumber } = await params;
   const [detail, organization] = await Promise.all([getRequisitionDetail(prNumber), getCurrentOrganization()]);
   if (!detail) notFound();
-  const canEdit = Boolean(detail.requisition.editable) && organization.permissions.includes("source");
+  const canSource = organization.permissions.includes("source");
+  const canEdit = Boolean(detail.requisition.editable) && canSource;
+  const files = await listRequisitionFiles(prNumber);
 
   const { requisition, requirementValidation, sourcingState, supplierSummary, workflowState } = detail;
 
@@ -60,6 +63,12 @@ export default async function RequisitionOverviewPage({ params }: { params: Prom
         </div>
 
         <RequirementPanel validation={requirementValidation} />
+      </div>
+
+      <div className="mb-6 rounded-lg border border-border bg-surface px-5 py-4">
+        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-secondary">Drawings and specifications</h2>
+        <p className="mb-3 text-xs text-ink-tertiary">Suppliers on this requisition&apos;s RFQs can download these from their quote page.</p>
+        <AttachmentsPanel list={files} uploadTo={prNumber} canEdit={canSource} emptyText="No files attached." />
       </div>
 
       <div className="rounded-lg border border-border bg-surface px-5 py-4">

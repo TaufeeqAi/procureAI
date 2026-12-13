@@ -11,6 +11,7 @@ import type {
 } from "@/types/procurement";
 import type { Supplier, SupplierDetailData, SupplierShortlistCandidate } from "@/types/supplier";
 import type { RFQ, SupplierResponseThread } from "@/types/rfq";
+import type { AttachmentList } from "@/types/attachment";
 import type { ComparisonSheet, Quote, QuoteComparisonData } from "@/types/quote";
 import type { POListItem, PurchaseOrder } from "@/types/order";
 import type { Delivery } from "@/types/delivery";
@@ -203,6 +204,14 @@ export async function getComparisonSheet(prNumber: string): Promise<ComparisonSh
     if (isApiNotFound(error)) return undefined;
     throw error;
   }
+}
+
+export async function listRequisitionFiles(prNumber: string): Promise<AttachmentList> {
+  return apiGet<AttachmentList>(`/requisitions/${encodePathSegment(prNumber)}/attachments`);
+}
+
+export async function listQuoteFiles(quoteReference: string): Promise<AttachmentList> {
+  return apiGet<AttachmentList>(`/quotes/${encodePathSegment(quoteReference)}/attachments`);
 }
 
 export async function getQuotesForPR(prNumber: string): Promise<Quote[]> {

@@ -6,10 +6,12 @@ one supplier. Requests are limited per network.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, File, Header, Request, Response, UploadFile
 
+from app.api.attachments import UPLOAD_ERRORS, local_download_base
 from app.api.deps import DbSession
 from app.core.rate_limit import limit_supplier_links
+from app.schemas.attachment import AttachmentLink
 from app.schemas.rfq import SupplierDeclineInput, SupplierQuoteInput, SupplierRFQView
 from app.services import supplier_portal_service
 
@@ -73,3 +75,42 @@ async def decline_rfq(
     """Tell the buyer you won't quote."""
     _private(response)
     return await supplier_portal_service.decline(db, token, data)
+
+
+@router.post(
+    "/attachments",
+    response_model=SupplierRFQView,
+    response_model_by_alias=True,
+    responses={**LINK_ERRORS, **UPLOAD_ERRORS, 409: {"description": "The quote was already sent, or declined."}},
+)
+async def upload_file(
+    file: Annotated[UploadFile, File()], db: DbSession, response: Response, token: Token = None
+) -> SupplierRFQView:
+    """Attach a document to the quote before sending it."""
+    _private(response)
+    return await supplier_portal_service.upload_file(db, token, file)
+
+
+@router.delete(
+    "/attachments/{attachment_id}",
+    response_model=SupplierRFQView,
+    response_model_by_alias=True,
+    responses=LINK_ERRORS,
+)
+async def remove_file(attachment_id: str, db: DbSession, response: Response, token: Token = None) -> SupplierRFQView:
+    _private(response)
+    return await supplier_portal_service.remove_file(db, token, attachment_id)
+
+
+@router.get(
+    "/attachments/{attachment_id}/download",
+    response_model=AttachmentLink,
+    response_model_by_alias=True,
+    responses=LINK_ERRORS,
+)
+async def download_file(
+    attachment_id: str, db: DbSession, request: Request, response: Response, token: Token = None
+) -> AttachmentLink:
+    """The buyer's drawings, or the supplier's own files. Works for five minutes."""
+    _private(response)
+    return await supplier_portal_service.file_link(db, token, attachment_id, local_download_base(request))

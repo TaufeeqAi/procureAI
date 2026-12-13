@@ -14,3 +14,5 @@ htmlcov/
 tests/
 Dockerfile
 docker-compose.yml
+# Local uploads and other runtime files.
+var/

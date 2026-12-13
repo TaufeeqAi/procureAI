@@ -1,3 +1,4 @@
+import type { Attachment } from "@/types/attachment";
 import type { ISODate, ISODateTime, Money } from "@/types/common";
 
 export type RFQRecipientStatus =
@@ -118,6 +119,12 @@ export interface SupplierRFQView {
   privacyNotice: { version: string; text: string };
   contactName?: string | null;
   uploadsEnabled?: boolean;
+  /** The buyer's drawings and specifications. */
+  drawings?: Attachment[];
+  /** What the supplier has attached to their quote. */
+  files?: Attachment[];
+  maxUploadMb?: number;
+  acceptedFiles?: string[];
 }
 
 export interface SupplierQuoteInput {

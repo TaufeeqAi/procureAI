@@ -1,14 +1,22 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, Clock, FileText, Loader2, XCircle } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { CheckCircle2, Clock, Download, FileText, Loader2, Paperclip, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, Field, FormError, Textarea } from "@/components/ui/Form";
 import { Input, Select } from "@/components/ui/Input";
 import { BrowserApiError } from "@/lib/api/browser";
-import { declineSupplierRFQ, getSupplierRFQ, submitSupplierQuote } from "@/lib/api/supplier-quote";
+import {
+  declineSupplierRFQ,
+  downloadSupplierFile,
+  getSupplierRFQ,
+  removeSupplierFile,
+  submitSupplierQuote,
+  uploadSupplierFile,
+} from "@/lib/api/supplier-quote";
 import { BRAND_NAME } from "@/lib/constants/brand";
 import { formatDate, formatDateTime } from "@/lib/utils/format";
+import type { Attachment } from "@/types/attachment";
 import type { SupplierRFQView } from "@/types/rfq";
 
 // Current GST rates on goods.
@@ -63,7 +71,76 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function RFQSummary({ view }: { view: SupplierRFQView }) {
+function sizeText(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Files with download (and, before sending, remove) buttons. */
+function Files({
+  token,
+  files,
+  onRemove,
+}: {
+  token: string;
+  files: Attachment[];
+  onRemove?: (file: Attachment) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(id: string, action: () => Promise<void>) {
+    setBusy(id);
+    setError(null);
+    try {
+      await action();
+    } catch (caught) {
+      setError(caught instanceof BrowserApiError ? caught.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div>
+      <ul className="divide-y divide-border rounded-md border border-border">
+        {files.map((file) => (
+          <li key={file.id} className="flex items-center gap-2 px-3 py-2">
+            <FileText className="h-4 w-4 shrink-0 text-ink-tertiary" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-ink-primary">{file.fileName}</span>
+              <span className="text-xs text-ink-tertiary">{sizeText(file.sizeBytes)}</span>
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={busy === `get-${file.id}`}
+              disabled={busy !== null}
+              onClick={() => run(`get-${file.id}`, () => downloadSupplierFile(token, file.id))}
+              aria-label={`Download ${file.fileName}`}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            {onRemove && (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={busy === `rm-${file.id}`}
+                disabled={busy !== null}
+                onClick={() => run(`rm-${file.id}`, () => onRemove(file))}
+                aria-label={`Remove ${file.fileName}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <FormError message={error} />
+    </div>
+  );
+}
+
+function RFQSummary({ token, view }: { token: string; view: SupplierRFQView }) {
   return (
     <section className="rounded-lg border border-border bg-surface p-4 sm:p-5">
       <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">
@@ -91,11 +168,17 @@ function RFQSummary({ view }: { view: SupplierRFQView }) {
       {view.notes && (
         <p className="mt-3 whitespace-pre-line rounded-md bg-canvas px-3 py-2 text-sm text-ink-secondary">{view.notes}</p>
       )}
+      {view.drawings && view.drawings.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-xs font-medium text-ink-primary">Drawings and specifications</p>
+          <Files token={token} files={view.drawings} />
+        </div>
+      )}
     </section>
   );
 }
 
-function Submitted({ view }: { view: SupplierRFQView }) {
+function Submitted({ token, view }: { token: string; view: SupplierRFQView }) {
   const quote = view.submittedQuote;
   return (
     <div className="space-y-4">
@@ -127,8 +210,79 @@ function Submitted({ view }: { view: SupplierRFQView }) {
             </Detail>
           </dl>
           {quote.remarks && <p className="mt-3 whitespace-pre-line text-sm text-ink-secondary">{quote.remarks}</p>}
+          {view.files && view.files.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs font-medium text-ink-primary">Files you sent</p>
+              <Files token={token} files={view.files} />
+            </div>
+          )}
         </section>
       )}
+    </div>
+  );
+}
+
+/** The supplier's own documents (a formal quotation, a datasheet), before sending. */
+function AttachFiles({
+  token,
+  view,
+  disabled,
+  onChange,
+}: {
+  token: string;
+  view: SupplierRFQView;
+  disabled: boolean;
+  onChange: (next: SupplierRFQView) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const files = view.files ?? [];
+  const maxMb = view.maxUploadMb ?? 10;
+  const accepted = view.acceptedFiles ?? [];
+
+  async function onPick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError(null);
+    if (file.size > maxMb * 1024 * 1024) {
+      setError(`Files can be up to ${maxMb} MB.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      onChange(await uploadSupplierFile(token, file));
+    } catch (caught) {
+      setError(caught instanceof BrowserApiError ? caught.message : "The file couldn't be attached. Try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="mb-1.5 text-sm font-medium text-ink-primary">Attachments</p>
+      {files.length > 0 && (
+        <div className="mb-2">
+          <Files token={token} files={files} onRemove={async (file) => onChange(await removeSupplierFile(token, file.id))} />
+        </div>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept={accepted.join(",")}
+        className="hidden"
+        onChange={onPick}
+        aria-label="Choose a file to attach"
+      />
+      <Button size="sm" variant="secondary" loading={uploading} disabled={disabled || uploading} onClick={() => input.current?.click()}>
+        <Paperclip className="h-3.5 w-3.5" aria-hidden="true" /> Attach your quotation
+      </Button>
+      <p className="mt-1 text-xs text-ink-tertiary">
+        Optional. {accepted.map((e) => e.replace(".", "").toUpperCase()).join(", ")} up to {maxMb} MB.
+      </p>
+      <FormError message={error} />
     </div>
   );
 }
@@ -299,6 +453,10 @@ function QuoteForm({
         <Textarea id="q-remarks" rows={3} maxLength={2000} value={values.remarks} onChange={(e) => set("remarks", e.target.value)} />
       </Field>
 
+      {view.uploadsEnabled && (
+        <AttachFiles token={token} view={view} disabled={preview || sending} onChange={(next) => onDone(next)} />
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="q-name" label="Your name">
           <Input id="q-name" autoComplete="name" value={values.contactName} onChange={(e) => set("contactName", e.target.value)} />
@@ -414,9 +572,9 @@ export function SupplierQuotePage() {
             Preview: this is what {view.supplierName} sees. Sending is turned off here.
           </p>
         )}
-        <RFQSummary view={view} />
+        <RFQSummary token={token} view={view} />
         {view.state === "SUBMITTED" ? (
-          <Submitted view={view} />
+          <Submitted token={token} view={view} />
         ) : view.state === "DECLINED" ? (
           <Notice icon={<XCircle className="h-9 w-9 text-ink-tertiary" aria-hidden="true" />} title="You declined this RFQ">
             <p>

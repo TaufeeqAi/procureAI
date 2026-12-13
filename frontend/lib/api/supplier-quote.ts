@@ -5,20 +5,24 @@
  */
 
 import { BROWSER_API_BASE_URL, BrowserApiError, apiErrorCode, apiErrorMessage } from "@/lib/api/browser";
+import type { AttachmentLink } from "@/types/attachment";
 import type { SupplierQuoteInput, SupplierRFQView } from "@/types/rfq";
 
-async function request(
+async function request<T = SupplierRFQView>(
   token: string,
   path: string,
-  init?: { method: string; body: unknown },
+  init?: { method: string; body?: unknown; form?: FormData },
   extraHeaders: Record<string, string> = {},
-): Promise<SupplierRFQView> {
+): Promise<T> {
   let response: Response;
+  const headers: Record<string, string> = { Accept: "application/json", "X-RFQ-Token": token, ...extraHeaders };
+  // A form sets its own Content-Type (with the multipart boundary).
+  if (init?.body !== undefined) headers["Content-Type"] = "application/json";
   try {
     response = await fetch(`${BROWSER_API_BASE_URL}/supplier-quote${path}`, {
       method: init?.method ?? "GET",
-      headers: { Accept: "application/json", "Content-Type": "application/json", "X-RFQ-Token": token, ...extraHeaders },
-      body: init ? JSON.stringify(init.body) : undefined,
+      headers,
+      body: init?.form ?? (init?.body !== undefined ? JSON.stringify(init.body) : undefined),
       credentials: "omit",
       cache: "no-store",
       referrerPolicy: "no-referrer",
@@ -34,7 +38,7 @@ async function request(
       apiErrorCode(payload),
     );
   }
-  return payload as SupplierRFQView;
+  return payload as T;
 }
 
 /** `preview`: the buyer checking the page, which isn't recorded as opened. */
@@ -48,4 +52,20 @@ export function submitSupplierQuote(token: string, input: SupplierQuoteInput): P
 
 export function declineSupplierRFQ(token: string, reason: string | null): Promise<SupplierRFQView> {
   return request(token, "/decline", { method: "POST", body: { reason } });
+}
+
+export function uploadSupplierFile(token: string, file: File): Promise<SupplierRFQView> {
+  const form = new FormData();
+  form.append("file", file);
+  return request(token, "/attachments", { method: "POST", form });
+}
+
+export function removeSupplierFile(token: string, id: string): Promise<SupplierRFQView> {
+  return request(token, `/attachments/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** Starts the download of a drawing or one of the supplier's own files. */
+export async function downloadSupplierFile(token: string, id: string): Promise<void> {
+  const link = await request<AttachmentLink>(token, `/attachments/${encodeURIComponent(id)}/download`);
+  window.location.assign(link.url);
 }

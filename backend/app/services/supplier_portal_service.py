@@ -15,11 +15,13 @@ answers 404. Each link allows one quote: a second submission is refused.
 import re
 from datetime import UTC, datetime
 
+from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.calculations.gst import check_quote, needs_review
+from app.core.config import get_settings
 from app.core.exceptions import ConflictError, GoneError, InvalidInputError, NotFoundError
 from app.core.india import STATE_CODES
 from app.core.tenancy import set_session_organization
@@ -30,6 +32,7 @@ from app.models.quote import Quote, QuoteSource, QuoteValidationStatus
 from app.models.requisition import PRStatus
 from app.models.rfq import RFQ, MessageSender, ResponseCompleteness, RFQLink, RFQRecipient, RFQRecipientStatus
 from app.models.sourcing import Consent
+from app.schemas.attachment import AttachmentLink
 from app.schemas.common import Money
 from app.schemas.rfq import (
     PrivacyNotice,
@@ -38,10 +41,11 @@ from app.schemas.rfq import (
     SupplierRFQView,
     SupplierSubmittedQuote,
 )
-from app.services import numbering
+from app.services import attachment_service, numbering
 from app.services.audit_service import record_audit
 from app.services.organization_service import hash_token
 from app.services.privacy import NOTICE_VERSION, supplier_notice
+from app.services.storage import uploads_enabled
 
 TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 # Quotes are accepted while the buyer is still deciding.
@@ -105,7 +109,9 @@ async def _submitted_quote(db: AsyncSession, recipient: RFQRecipient) -> Quote |
     ).scalar_one_or_none()
 
 
-def _view(recipient: RFQRecipient, organization: Organization, quote: Quote | None) -> SupplierRFQView:
+async def _view(
+    db: AsyncSession, recipient: RFQRecipient, organization: Organization, quote: Quote | None
+) -> SupplierRFQView:
     rfq = recipient.rfq
     pr = rfq.requisition
     status = RFQRecipientStatus(recipient.status)
@@ -144,7 +150,20 @@ def _view(recipient: RFQRecipient, organization: Organization, quote: Quote | No
         declined_reason=recipient.decline_reason,
         privacy_notice=PrivacyNotice(version=NOTICE_VERSION, text=supplier_notice(organization.name, rfq.rfq_number)),
         contact_name=recipient.contact.name if recipient.contact else None,
+        uploads_enabled=uploads_enabled(),
+        drawings=[attachment_service.to_schema(a) for a in await _drawings(db, recipient)],
+        files=[
+            attachment_service.to_schema(a)
+            for a in await attachment_service.list_for(db, entity_type="rfq_recipient", entity_id=recipient.id)
+        ],
+        max_upload_mb=get_settings().max_upload_mb,
+        accepted_files=attachment_service.ACCEPTED,
     )
+
+
+async def _drawings(db: AsyncSession, recipient: RFQRecipient) -> list:
+    rows = await attachment_service.list_for(db, entity_type="requisition", entity_id=recipient.rfq.requisition_id)
+    return [a for a in rows if a.uploaded_via == "BUYER"]
 
 
 async def view(db: AsyncSession, token: str | None, *, preview: bool = False) -> SupplierRFQView:
@@ -160,7 +179,7 @@ async def view(db: AsyncSession, token: str | None, *, preview: bool = False) ->
         if RFQRecipientStatus(recipient.status) in (RFQRecipientStatus.SENT, RFQRecipientStatus.DELIVERED):
             recipient.status = RFQRecipientStatus.OPENED
         await db.commit()
-    return _view(recipient, organization, quote)
+    return await _view(db, recipient, organization, quote)
 
 
 def _ensure_open(recipient: RFQRecipient) -> None:
@@ -309,7 +328,7 @@ async def submit_quote(db: AsyncSession, token: str | None, data: SupplierQuoteI
         details={"rfq": rfq.rfq_number, "supplier": supplier.name, "by": data.contact_name},
     )
     await db.commit()
-    return _view(recipient, organization, quote)
+    return await _view(db, recipient, organization, quote)
 
 
 async def decline(db: AsyncSession, token: str | None, data: SupplierDeclineInput) -> SupplierRFQView:
@@ -342,4 +361,67 @@ async def decline(db: AsyncSession, token: str | None, data: SupplierDeclineInpu
             details={"supplier": recipient.supplier.name},
         )
         await db.commit()
-    return _view(recipient, organization, None)
+    return await _view(db, recipient, organization, None)
+
+
+def _ensure_can_attach(recipient: RFQRecipient, quote: Quote | None) -> None:
+    _ensure_open(recipient)
+    if quote is not None:
+        raise ConflictError(
+            "Your quote has been sent, so files can't be changed. Email anything else to the buyer.",
+            code="quote_already_submitted",
+        )
+    if RFQRecipientStatus(recipient.status) == RFQRecipientStatus.DECLINED:
+        raise ConflictError("You declined this RFQ.", code="rfq_declined")
+
+
+async def upload_file(db: AsyncSession, token: str | None, file: UploadFile) -> SupplierRFQView:
+    """Attach a document (a formal quotation, a datasheet) before sending the quote."""
+    recipient, organization = await _resolve(db, token)
+    _ensure_can_attach(recipient, await _submitted_quote(db, recipient))
+    attachment = await attachment_service.store(
+        db,
+        file,
+        organization_id=organization.id,
+        entity_type="rfq_recipient",
+        entity_id=recipient.id,
+        limit=attachment_service.MAX_PER_SUPPLIER,
+        uploaded_via="SUPPLIER",
+        rfq_recipient_id=recipient.id,
+    )
+    await record_audit(
+        db,
+        organization_id=organization.id,
+        actor_user_id=None,
+        action="attachment.uploaded",
+        entity_type="rfq",
+        entity_id=recipient.rfq.rfq_number,
+        details={"supplier": recipient.supplier.name, "file": attachment.file_name, "bytes": attachment.size_bytes},
+    )
+    await db.commit()
+    return await _view(db, recipient, organization, None)
+
+
+async def remove_file(db: AsyncSession, token: str | None, attachment_id: str) -> SupplierRFQView:
+    recipient, organization = await _resolve(db, token)
+    _ensure_can_attach(recipient, await _submitted_quote(db, recipient))
+    attachment = await attachment_service.get(db, attachment_id)
+    if attachment.entity_type != "rfq_recipient" or attachment.entity_id != recipient.id:
+        raise NotFoundError("That file isn't here.", code="attachment_not_found")
+    await attachment_service.remove(db, attachment)
+    return await _view(db, recipient, organization, None)
+
+
+async def file_link(db: AsyncSession, token: str | None, attachment_id: str, local_base: str) -> AttachmentLink:
+    """The buyer's drawings for this RFQ, or the supplier's own uploads."""
+    recipient, _organization = await _resolve(db, token)
+    attachment = await attachment_service.get(db, attachment_id)
+    own = attachment.entity_type == "rfq_recipient" and attachment.entity_id == recipient.id
+    drawing = (
+        attachment.entity_type == "requisition"
+        and attachment.entity_id == recipient.rfq.requisition_id
+        and attachment.uploaded_via == "BUYER"
+    )
+    if not (own or drawing):
+        raise NotFoundError("That file isn't here.", code="attachment_not_found")
+    return attachment_service.download_link(attachment, local_base)
