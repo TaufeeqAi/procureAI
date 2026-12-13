@@ -90,6 +90,45 @@ class Settings(BaseSettings):
     demo_session_rate_limit: str = "10/hour;30/day"
 
     # ----------------------------------------------------------------------
+    # Sourcing: supplier links, email, files. See app/services/rfq_send_service.py.
+    # ----------------------------------------------------------------------
+    # The web app's address, used in the links sent to suppliers. Defaults to
+    # the first CORS origin that isn't this machine.
+    frontend_url: str | None = None
+    # Limits per client IP: on suppliers' quote pages (no sign-in), and on
+    # demo visitors' changes to the shared Demo Company.
+    supplier_link_rate_limit: str = "60/minute;1000/day"
+    demo_write_rate_limit: str = "30/hour;100/day"
+
+    # "resend" sends through Resend (RESEND_API_KEY, and EMAIL_FROM on a domain
+    # verified there); "console" writes emails to the log; "none" sends
+    # nothing. Default: "console" locally, "none" in production. Without
+    # email, buyers copy each supplier's link or share it on WhatsApp.
+    email_provider: Literal["resend", "console", "none"] | None = None
+    resend_api_key: str | None = None
+    email_from: str | None = None
+    # Emails one company may send per day (RFQs and reminders), so a new
+    # account can't use the service to send spam.
+    email_daily_limit_per_company: int = 50
+
+    # Calls to /internal/* (the scheduled reminder job) must carry this in
+    # the X-Cron-Secret header. Empty turns those endpoints off.
+    cron_secret: str | None = None
+
+    # Where uploaded files go. "s3" is any S3-compatible store, such as
+    # Cloudflare R2 (S3_ENDPOINT_URL, S3_BUCKET, S3_ACCESS_KEY_ID,
+    # S3_SECRET_ACCESS_KEY); "local" is a folder, for development only;
+    # "none" turns uploads off. Default: "local" locally, "none" in production.
+    storage_backend: Literal["s3", "local", "none"] | None = None
+    storage_local_dir: str = "var/uploads"
+    s3_endpoint_url: str | None = None
+    s3_bucket: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
+    s3_region: str = "auto"
+    max_upload_mb: int = 10
+
+    # ----------------------------------------------------------------------
     # AI and LangGraph configuration
     # ----------------------------------------------------------------------
     langsmith_api_key: str | None = None
@@ -115,7 +154,13 @@ class Settings(BaseSettings):
     # AI streaming configuration
     ai_ux_stream_heartbeat_seconds: float = 15.0
 
-    @field_validator("ai_rate_limit_per_ip", "ai_rate_limit_global", "demo_session_rate_limit")
+    @field_validator(
+        "ai_rate_limit_per_ip",
+        "ai_rate_limit_global",
+        "demo_session_rate_limit",
+        "supplier_link_rate_limit",
+        "demo_write_rate_limit",
+    )
     @classmethod
     def _check_rate_limit(cls, value: str) -> str:
         from app.core.rate_limit import parse_rules
@@ -158,10 +203,55 @@ class Settings(BaseSettings):
             problems.append("set AUTH_JWKS_URL and AUTH_ISSUER so people can sign in")
         if self.demo_mode and len(self.demo_session_secret or "") < 32:
             problems.append("DEMO_SESSION_SECRET must be at least 32 characters (or set DEMO_MODE=false)")
+        if self.storage_backend == "local":
+            problems.append("STORAGE_BACKEND=local loses files on every deploy; use s3 or none")
+        if self.public_frontend_url is None:
+            problems.append("set FRONTEND_URL (or a non-local CORS origin) so supplier links work")
 
         if problems:
             raise ValueError("Refusing to start with ENVIRONMENT=production: " + "; ".join(problems) + ".")
         return self
+
+    @model_validator(mode="after")
+    def _check_services(self) -> "Settings":
+        """Settings for a chosen email or storage provider must come together."""
+        problems: list[str] = []
+        if self.email_provider == "resend" and not (self.resend_api_key and self.email_from):
+            problems.append("EMAIL_PROVIDER=resend needs RESEND_API_KEY and EMAIL_FROM")
+        if self.storage_backend == "s3" and not (
+            self.s3_endpoint_url and self.s3_bucket and self.s3_access_key_id and self.s3_secret_access_key
+        ):
+            problems.append(
+                "STORAGE_BACKEND=s3 needs S3_ENDPOINT_URL, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY"
+            )
+        if problems:
+            raise ValueError("; ".join(problems) + ".")
+        return self
+
+    @property
+    def email_mode(self) -> str:
+        if self.email_provider is not None:
+            return self.email_provider
+        return "none" if self.is_production else "console"
+
+    @property
+    def storage_mode(self) -> str:
+        if self.storage_backend is not None:
+            return self.storage_backend
+        return "none" if self.is_production else "local"
+
+    @property
+    def public_frontend_url(self) -> str | None:
+        """The web app's address with no trailing slash, or None if only a
+        local one is known in production."""
+        if self.frontend_url:
+            return self.frontend_url.rstrip("/")
+        for origin in self.cors_origins:
+            if urlsplit(origin).hostname not in _LOCAL_HOSTS:
+                return origin.rstrip("/")
+        if self.is_production or not self.cors_origins:
+            return None
+        return self.cors_origins[0].rstrip("/")
 
     @property
     def is_production(self) -> bool:

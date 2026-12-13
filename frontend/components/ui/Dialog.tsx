@@ -9,6 +9,8 @@ export interface DialogProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** "lg" for forms and tables; confirmations stay "md". */
+  size?: "md" | "lg";
 }
 
 /**
@@ -18,7 +20,7 @@ export interface DialogProps {
  * point: a decision this consequential shouldn't be dismissible by
  * accident the way a side panel is.
  */
-export function Dialog({ open, onClose, title, children, footer }: DialogProps) {
+export function Dialog({ open, onClose, title, children, footer, size = "md" }: DialogProps) {
   useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -38,13 +40,14 @@ export function Dialog({ open, onClose, title, children, footer }: DialogProps) 
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "relative w-full max-w-md rounded-lg border border-border bg-surface shadow-overlay",
+          "relative flex max-h-[90dvh] w-full flex-col rounded-lg border border-border bg-surface shadow-overlay",
+          size === "lg" ? "max-w-2xl" : "max-w-md",
         )}
       >
         <div className="border-b border-border px-5 py-4">
           <h2 className="text-sm font-semibold text-ink-primary">{title}</h2>
         </div>
-        <div className="px-5 py-4 text-sm text-ink-secondary">{children}</div>
+        <div className="overflow-y-auto px-5 py-4 text-sm text-ink-secondary">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-border px-5 py-3.5">{footer}</div>}
       </div>
     </div>

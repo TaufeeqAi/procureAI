@@ -3,10 +3,22 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, utc_now
 from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
@@ -51,6 +63,11 @@ class Supplier(OrgScoped, Base):
     # this follows.
     categories: Mapped[list[str]] = mapped_column(JSON, default=list)
 
+    # For GST: the supplier's state decides CGST + SGST versus IGST. The
+    # first two digits of a GSTIN are its state code.
+    gstin: Mapped[str | None] = mapped_column(String(15), nullable=True)
+    state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+
     # SupplierPerformanceMetrics, flattened onto the supplier row rather
     # than a separate table — there is exactly one current performance
     # snapshot per supplier today (no history table yet), so a 1:1 table
@@ -80,12 +97,48 @@ class Supplier(OrgScoped, Base):
     quotes: Mapped[list["Quote"]] = relationship(back_populates="supplier")
     rfq_recipients: Mapped[list["RFQRecipient"]] = relationship(back_populates="supplier")
     purchase_orders: Mapped[list["PurchaseOrder"]] = relationship(back_populates="supplier")
+    contacts: Mapped[list["SupplierContact"]] = relationship(
+        back_populates="supplier",
+        cascade="all, delete-orphan",
+        order_by=lambda: (SupplierContact.is_primary.desc(), SupplierContact.created_at),
+    )
     price_history: Mapped[list["SupplierPriceHistoryPoint"]] = relationship(
         back_populates="supplier", cascade="all, delete-orphan", order_by="SupplierPriceHistoryPoint.occurred_on"
     )
     transactions: Mapped[list["SupplierTransactionRecord"]] = relationship(
         back_populates="supplier", cascade="all, delete-orphan", order_by="SupplierTransactionRecord.occurred_on.desc()"
     )
+
+
+class ContactSource(enum.StrEnum):
+    """How the buyer came to have a contact's details, recorded for DPDP."""
+
+    ADDED_BY_BUYER = "ADDED_BY_BUYER"
+    IMPORTED = "IMPORTED"
+
+
+class SupplierContact(OrgScoped, Base):
+    """A person at a supplier whom the buyer sends RFQs to. These are the
+    buyer company's own records: they are used only to send that company's
+    RFQs and are never shared with other companies."""
+
+    __tablename__ = "supplier_contacts"
+    __table_args__ = (
+        CheckConstraint("email IS NOT NULL OR phone IS NOT NULL", name="ck_supplier_contacts_email_or_phone"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    # WhatsApp-capable number, digits only, with country code (e.g. 919876543210).
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    obtained_via: Mapped[ContactSource] = mapped_column(Enum(ContactSource))
+    obtained_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    supplier: Mapped["Supplier"] = relationship(back_populates="contacts")
 
 
 class SupplierPriceHistoryPoint(OrgScoped, Base):

@@ -27,9 +27,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import Identity, TokenVerifier, get_token_verifier
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenError, NotAuthenticatedError, ServiceUnavailableError
 from app.core.permissions import Permission, role_allows
+from app.core.rate_limit import check_named_limit, client_ip
 from app.core.tenancy import set_session_organization
 from app.models.organization import (
     DEMO_ORGANIZATION_ID,
@@ -150,3 +152,20 @@ def require_signed_in_person(identity: CurrentIdentity) -> Identity:
     if identity.is_demo:
         raise ForbiddenError("Sign up to do this; the demo is shared and read-mostly.", code="demo_not_allowed")
     return identity
+
+
+async def _check_sourcing(request: Request, ctx: Annotated[OrgContext, require(Permission.SOURCE)]) -> OrgContext:
+    """Sourcing changes. Demo visitors share one company, so their changes
+    are also limited per network."""
+    if ctx.is_demo:
+        check_named_limit(
+            "demo_write",
+            get_settings().demo_write_rate_limit,
+            f"ip:{client_ip(request)}",
+            "Too many changes to the demo from your network.",
+        )
+    return ctx
+
+
+# Creating and editing requisitions, suppliers and RFQs.
+Sourcing = Annotated[OrgContext, Depends(_check_sourcing)]

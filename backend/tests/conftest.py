@@ -58,7 +58,7 @@ from app.core import database as app_database  # noqa: E402
 from app.core.auth import TokenVerifier, get_token_verifier  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
-from app.core.rate_limit import get_ai_rate_limiter, get_demo_session_limiter  # noqa: E402
+from app.core.rate_limit import get_ai_rate_limiter, get_demo_session_limiter, reset_named_limits  # noqa: E402
 from app.core.tenancy import set_session_organization  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.organization import MemberRole, Organization, OrganizationMembership  # noqa: E402
@@ -272,4 +272,5 @@ def _fresh_rate_limits() -> Iterator[None]:
     """Each test starts with an unused AI and demo-session allowance."""
     get_ai_rate_limiter().reset()
     get_demo_session_limiter().reset()
+    reset_named_limits()
     yield

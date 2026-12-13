@@ -18,18 +18,27 @@ Run with: alembic upgrade head && python -m seed.seed
 import asyncio
 from datetime import UTC, date, datetime
 
+from sqlalchemy import select
+
 from app.core.database import AsyncSessionLocal, Base
-from app.core.tenancy import set_session_organization
+from app.core.tenancy import current_organization_id, set_session_organization
 from app.models.ai_recommendation import AgentRun, AIRecommendation
 from app.models.communication import CommunicationMessage
 from app.models.delivery import Delivery, DeliveryException, DeliveryTimelineStep
 from app.models.notification import Notification
-from app.models.organization import DEMO_ORGANIZATION_ID, OrgScoped
+from app.models.organization import DEMO_ORGANIZATION_ID, Organization, OrgScoped
 from app.models.purchase_order import POLineItem, PurchaseOrder
 from app.models.quote import Quote
 from app.models.requisition import Requisition
 from app.models.rfq import RFQ, RFQRecipient
-from app.models.supplier import Supplier, SupplierPriceHistoryPoint, SupplierTransactionRecord
+from app.models.sourcing import SourcingEvent
+from app.models.supplier import (
+    ContactSource,
+    Supplier,
+    SupplierContact,
+    SupplierPriceHistoryPoint,
+    SupplierTransactionRecord,
+)
 from app.services import organization_service
 
 UTC = UTC
@@ -563,6 +572,68 @@ async def seed_notifications(session) -> None:
         ))
 
 
+# The Demo Company buys in Gujarat. Suppliers in the same state are charged
+# CGST + SGST, the rest IGST, so the comparison sheet shows both.
+DEMO_STATE_CODE = "24"
+SUPPLIER_STATES = {
+    "sup-abc": "24",
+    "sup-xyz": "27",
+    "sup-pqr": "24",
+    "sup-lmn": "33",
+    "sup-sundar": "33",
+    "sup-vikram": "27",
+    "sup-bharat": "24",
+    "sup-continental": "29",
+    "sup-omsai": "27",
+}
+# Contacts use the reserved .example domain, so nothing can reach a real inbox.
+SUPPLIER_CONTACTS = {
+    "sup-abc": ("Rakesh Shah", "sales@abc-precision.example", "919800000001"),
+    "sup-xyz": ("Meera Kulkarni", "quotes@xyz-industrial.example", "919800000002"),
+    "sup-pqr": ("Imran Patel", "rfq@pqr-engineering.example", None),
+    "sup-lmn": ("Karthik Raman", "sales@lmn-components.example", "919800000004"),
+}
+HSN_BY_MATERIAL = {"Bearing Set": "8482"}  # everything else seeded is a transmission part, 8483
+
+
+async def seed_sourcing_links_and_gst(session) -> None:
+    """Fields added in milestone 10: a sourcing event per requisition, linked
+    from its RFQs, quotes and purchase orders; states and HSN codes for GST;
+    and supplier contacts."""
+    organization = await session.get(Organization, current_organization_id(session) or DEMO_ORGANIZATION_ID)
+    organization.state_code = DEMO_STATE_CODE
+
+    for supplier_id, state in SUPPLIER_STATES.items():
+        supplier = await session.get(Supplier, supplier_id)
+        if supplier is None:
+            continue
+        supplier.state_code = state
+        if supplier_id in SUPPLIER_CONTACTS:
+            name, email, phone = SUPPLIER_CONTACTS[supplier_id]
+            session.add(SupplierContact(
+                supplier_id=supplier_id, name=name, email=email, phone=phone, is_primary=True,
+                obtained_via=ContactSource.ADDED_BY_BUYER,
+            ))
+
+    requisitions = (await session.execute(select(Requisition))).scalars().all()
+    events = {}
+    for pr in requisitions:
+        pr.delivery_state_code = DEMO_STATE_CODE
+        event = SourcingEvent(requisition_id=pr.id, created_at=pr.created_at)
+        session.add(event)
+        events[pr.id] = event
+    await session.flush()
+
+    for model in (RFQ, Quote, PurchaseOrder):
+        for row in (await session.execute(select(model))).scalars():
+            row.sourcing_event_id = events[row.requisition_id].id
+    materials = {pr.id: pr.material_name for pr in requisitions}
+    for quote in (await session.execute(select(Quote))).scalars():
+        quote.hsn_code = HSN_BY_MATERIAL.get(materials[quote.requisition_id], "8483")
+        quote.supplier_state_code = SUPPLIER_STATES.get(quote.supplier_id)
+        quote.delivery_state_code = DEMO_STATE_CODE
+
+
 def _company_tables_children_first():
     """Every company table, ordered so a row is deleted before the rows it
     points at."""
@@ -596,6 +667,8 @@ async def main() -> None:
         await seed_purchase_orders_and_deliveries(session)
         await seed_ai(session)
         await seed_notifications(session)
+        await session.flush()
+        await seed_sourcing_links_and_gst(session)
         await session.commit()
 
     print("Seed complete.")

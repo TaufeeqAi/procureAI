@@ -2,6 +2,8 @@ import Link from "next/link";
 import { PRTable } from "@/components/procurement/PRTable";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/shared/states";
+import { ButtonLink } from "@/components/ui/Button";
+import { getCurrentOrganization } from "@/lib/api/organizations";
 import { filterRequisitions, type RequisitionFilter } from "@/lib/api/queries";
 import { routes } from "@/lib/constants/routes";
 
@@ -21,7 +23,8 @@ export default async function RequisitionsPage({
 }) {
   const { filter: rawFilter } = await searchParams;
   const filter = (FILTERS.some((f) => f.value === rawFilter) ? rawFilter : "all") as RequisitionFilter;
-  const allRequisitions = await filterRequisitions("all");
+  const [allRequisitions, organization] = await Promise.all([filterRequisitions("all"), getCurrentOrganization()]);
+  const canSource = organization.permissions.includes("source");
 
   const filterRows = (rows: typeof allRequisitions, selected: RequisitionFilter) => {
     switch (selected) {
@@ -40,7 +43,17 @@ export default async function RequisitionsPage({
 
   return (
     <div>
-      <PageHeader breadcrumbs={[{ label: "Requisitions", href: routes.requisitions() }]} title="Purchase Requisitions" />
+      <PageHeader
+        breadcrumbs={[{ label: "Requisitions", href: routes.requisitions() }]}
+        title="Purchase Requisitions"
+        actions={
+          canSource && (
+            <ButtonLink href={routes.newRequisition()} size="sm">
+              New requisition
+            </ButtonLink>
+          )
+        }
+      />
 
       <div className="mb-4 flex gap-1 border-b border-border">
         {FILTERS.map((f) => {
@@ -63,7 +76,12 @@ export default async function RequisitionsPage({
         })}
       </div>
 
-      {requisitions.length === 0 ? (
+      {allRequisitions.length === 0 ? (
+        <EmptyState
+          title="No requisitions yet"
+          description={canSource ? "Create one to start sourcing: add what you need, then send an RFQ to your suppliers." : undefined}
+        />
+      ) : requisitions.length === 0 ? (
         <EmptyState title="No requisitions match this filter" />
       ) : (
         <div className="rounded-lg border border-border bg-surface">

@@ -69,6 +69,8 @@ async def company_b(db_session: AsyncSession, session_factory, company_session) 
         await demo_data.seed_purchase_orders_and_deliveries(session)
         await demo_data.seed_ai(session)
         await demo_data.seed_notifications(session)
+        await session.flush()
+        await demo_data.seed_sourcing_links_and_gst(session)
         await session.commit()
 
 

@@ -35,6 +35,7 @@ class PurchaseOrder(OrgScoped, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     po_number: Mapped[str] = mapped_column(String(30), index=True)
     requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), index=True)
+    sourcing_event_id: Mapped[str | None] = mapped_column(ForeignKey("sourcing_events.id"), nullable=True, index=True)
     supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), index=True)
 
     status: Mapped[POStatus] = mapped_column(Enum(POStatus), default=POStatus.DRAFT, index=True)

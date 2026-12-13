@@ -3,7 +3,7 @@ import type { Money } from "@/types/common";
 /** Mirrors backend/app/schemas/organization.py. */
 export type MemberRole = "OWNER" | "ADMIN" | "BUYER" | "APPROVER" | "VIEWER";
 
-export type Permission = "read" | "run_ai" | "approve" | "manage_members" | "manage_company";
+export type Permission = "read" | "run_ai" | "source" | "approve" | "manage_members" | "manage_company";
 
 export interface OrganizationSummary {
   id: string;
@@ -82,6 +82,6 @@ export const ROLE_DESCRIPTIONS: Record<MemberRole, string> = {
   OWNER: "Everything, including other owners",
   ADMIN: "Members, company settings and suppliers",
   BUYER: "Requests, RFQs and AI analysis",
-  APPROVER: "Approves purchases up to a limit",
+  APPROVER: "What a buyer does, plus approving up to a limit",
   VIEWER: "Read only",
 };

@@ -34,6 +34,8 @@ export interface MaterialRequirement {
   application?: string;
   drawingReference?: string;
   drawingRevisionAvailable: boolean;
+  /** False for catalogue items bought without a drawing. */
+  drawingRequired?: boolean;
 }
 
 export interface PurchaseRequisition {
@@ -51,6 +53,29 @@ export interface PurchaseRequisition {
    *  the buyer later requests changes — used to distinguish "never
    *  analyzed" empty states from "analysis stale" ones. */
   hasBeenAnalyzed: boolean;
+  /** GST state code where the goods are delivered (the place of supply). */
+  deliveryStateCode?: string | null;
+  /** Shown to suppliers on the RFQ. */
+  notes?: string | null;
+  /** True until an RFQ goes out. */
+  editable?: boolean;
+}
+
+/** What a buyer enters to create or edit a requisition (POST/PATCH /requisitions). */
+export interface RequisitionInput {
+  materialName: string;
+  partCode: string | null;
+  quantity: number;
+  unit: string;
+  application: string | null;
+  drawingRequired: boolean;
+  drawingReference: string | null;
+  drawingRevisionAvailable: boolean;
+  requiredDate: ISODate;
+  requestingDepartment: string;
+  estimatedValue: Money | null;
+  deliveryStateCode: string | null;
+  notes: string | null;
 }
 
 export interface RequirementValidationField {

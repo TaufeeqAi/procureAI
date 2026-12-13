@@ -1,12 +1,15 @@
 """What each role may do in a company.
 
-| Role     | Read | Run AI | Approve (within limit) | Members | Company settings, suppliers |
-|----------|------|--------|------------------------|---------|-----------------------------|
-| Owner    | yes  | yes    | yes                    | yes     | yes                         |
-| Admin    | yes  | yes    | yes                    | yes     | yes                         |
-| Buyer    | yes  | yes    |                        |         |                             |
-| Approver | yes  | yes    | yes                    |         |                             |
-| Viewer   | yes  |        |                        |         |                             |
+| Role     | Read | Run AI | Source | Approve (within limit) | Members | Company settings |
+|----------|------|--------|--------|------------------------|---------|------------------|
+| Owner    | yes  | yes    | yes    | yes                    | yes     | yes              |
+| Admin    | yes  | yes    | yes    | yes                    | yes     | yes              |
+| Buyer    | yes  | yes    | yes    |                        |         |                  |
+| Approver | yes  | yes    | yes    | yes                    |         |                  |
+| Viewer   | yes  |        |        |                        |         |                  |
+
+Source covers creating and editing requisitions and suppliers, sending RFQs,
+uploading files and marking quotes reviewed.
 
 Only an Owner can make someone an Owner, and a company always keeps at
 least one Owner (app/services/organization_service.py). Billing, when it
@@ -21,6 +24,7 @@ from app.models.organization import MemberRole
 class Permission(enum.StrEnum):
     READ = "read"
     RUN_AI = "run_ai"
+    SOURCE = "source"
     APPROVE = "approve"
     MANAGE_MEMBERS = "manage_members"
     MANAGE_COMPANY = "manage_company"
@@ -29,8 +33,8 @@ class Permission(enum.StrEnum):
 ROLE_PERMISSIONS: dict[MemberRole, frozenset[Permission]] = {
     MemberRole.OWNER: frozenset(Permission),
     MemberRole.ADMIN: frozenset(Permission),
-    MemberRole.BUYER: frozenset({Permission.READ, Permission.RUN_AI}),
-    MemberRole.APPROVER: frozenset({Permission.READ, Permission.RUN_AI, Permission.APPROVE}),
+    MemberRole.BUYER: frozenset({Permission.READ, Permission.RUN_AI, Permission.SOURCE}),
+    MemberRole.APPROVER: frozenset({Permission.READ, Permission.RUN_AI, Permission.SOURCE, Permission.APPROVE}),
     MemberRole.VIEWER: frozenset({Permission.READ}),
 }
 

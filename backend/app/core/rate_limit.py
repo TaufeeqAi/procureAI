@@ -205,3 +205,43 @@ async def limit_demo_sessions(request: Request) -> None:
     except RateLimitedError as exc:
         exc.message = "Too many demo sessions started from your network. Try again later."
         raise
+
+
+# ---------------------------------------------------------------------------
+# Other per-client limits: suppliers' quote pages, demo visitors' changes and
+# emails per company. Each has its own counters, created on first use.
+# ---------------------------------------------------------------------------
+_named_limiters: dict[str, SlidingWindowLimiter] = {}
+_named_lock = Lock()
+
+
+def check_named_limit(name: str, spec: str, key: str, message: str, now: float | None = None) -> None:
+    """Count one use of `name` by `key` against `spec` (e.g. "30/hour"),
+    raising RateLimitedError with `message` once it's used up. Turned off,
+    like the AI limits, by AI_RATE_LIMIT_ENABLED=false."""
+    if not get_settings().ai_rate_limit_enabled or not spec:
+        return
+    now = time.monotonic() if now is None else now
+    with _named_lock:
+        limiter = _named_limiters.get(name)
+        if limiter is None:
+            limiter = _named_limiters[name] = SlidingWindowLimiter(parse_rules(spec))
+        wait = limiter.retry_after(key, now)
+        if wait is not None:
+            raise RateLimitedError(f"{message} Try again in {_describe(wait)}.", retry_after=wait)
+        limiter.record(key, now)
+
+
+def reset_named_limits() -> None:
+    with _named_lock:
+        _named_limiters.clear()
+
+
+async def limit_supplier_links(request: Request) -> None:
+    """FastAPI dependency for the supplier quote pages, which need no sign-in."""
+    check_named_limit(
+        "supplier_link",
+        get_settings().supplier_link_rate_limit,
+        f"ip:{client_ip(request)}",
+        "Too many requests from your network.",
+    )

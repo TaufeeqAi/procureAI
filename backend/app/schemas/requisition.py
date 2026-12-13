@@ -1,6 +1,9 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
+from pydantic import Field, field_validator
+
+from app.core.india import normalize_state_code
 from app.schemas.common import CamelModel, Money
 
 PRStatus = Literal[
@@ -21,6 +24,7 @@ class MaterialRequirement(CamelModel):
     application: str | None = None
     drawing_reference: str | None = None
     drawing_revision_available: bool
+    drawing_required: bool = True
 
 
 class Requisition(CamelModel):
@@ -40,6 +44,80 @@ class Requisition(CamelModel):
     created_at: datetime
     updated_at: datetime
     has_been_analyzed: bool
+    delivery_state_code: str | None = None
+    notes: str | None = None
+    # True until an RFQ goes out; after that the requirement is fixed.
+    editable: bool = False
+
+
+def _clean(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+class RequisitionFields(CamelModel):
+    """What a buyer enters for a requisition. Every field is optional here so
+    the same rules serve both creating (RequisitionCreate) and editing."""
+
+    material_name: str | None = Field(default=None, min_length=1, max_length=200)
+    part_code: str | None = Field(default=None, max_length=50)
+    quantity: int | None = Field(default=None, ge=1, le=10_000_000)
+    unit: str | None = Field(default=None, min_length=1, max_length=20)
+    application: str | None = Field(default=None, max_length=200)
+    drawing_required: bool | None = None
+    drawing_reference: str | None = Field(default=None, max_length=100)
+    drawing_revision_available: bool | None = None
+    required_date: date | None = None
+    requesting_department: str | None = Field(default=None, min_length=1, max_length=200)
+    estimated_value: Money | None = None
+    delivery_state_code: str | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("material_name", "requesting_department", "unit", mode="before")
+    @classmethod
+    def _strip_required_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("part_code", "application", "drawing_reference", "notes", mode="before")
+    @classmethod
+    def _strip_optional_text(cls, value: object) -> object:
+        return _clean(value) if isinstance(value, str) else value
+
+    @field_validator("delivery_state_code")
+    @classmethod
+    def _state(cls, value: str | None) -> str | None:
+        return normalize_state_code(value)
+
+    @field_validator("estimated_value")
+    @classmethod
+    def _non_negative(cls, value: Money | None) -> Money | None:
+        if value is not None and value.amount < 0:
+            raise ValueError("The estimated value can't be negative.")
+        return value
+
+
+class RequisitionCreate(RequisitionFields):
+    material_name: str = Field(min_length=1, max_length=200)
+    quantity: int = Field(ge=1, le=10_000_000)
+    unit: str = Field(default="unit", min_length=1, max_length=20)
+    required_date: date
+    requesting_department: str = Field(min_length=1, max_length=200)
+    drawing_required: bool = True
+    drawing_revision_available: bool = False
+
+    @field_validator("required_date")
+    @classmethod
+    def _not_past(cls, value: date) -> date:
+        # A day's leeway for time zones: the buyer's "today" may be UTC's tomorrow.
+        if value < datetime.now(UTC).date() - timedelta(days=1):
+            raise ValueError("The required date has already passed.")
+        return value
+
+
+class RequisitionUpdate(RequisitionFields):
+    pass
 
 
 class RequirementValidationField(CamelModel):

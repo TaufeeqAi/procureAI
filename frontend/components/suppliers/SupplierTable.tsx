@@ -3,9 +3,9 @@ import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } fro
 import { Badge } from "@/components/ui/Badge";
 import { RiskBadge } from "@/components/procurement/badges";
 import { routes } from "@/lib/constants/routes";
-import type { SupplierListItem } from "@/types/supplier";
+import type { Supplier } from "@/types/supplier";
 
-export function SupplierTable({ suppliers }: { suppliers: SupplierListItem[] }) {
+export function SupplierTable({ suppliers }: { suppliers: Supplier[] }) {
   return (
     <Table>
       <TableHead>
@@ -32,13 +32,21 @@ export function SupplierTable({ suppliers }: { suppliers: SupplierListItem[] }) 
                 {supplier.approvalStatus.replace("_", " ")}
               </Badge>
             </TableCell>
-            <TableCell className="text-right tabular-nums text-ink-secondary">
-              {(supplier.performance.qualityAcceptanceRate * 100).toFixed(1)}%
-            </TableCell>
-            <TableCell className="text-right tabular-nums text-ink-secondary">
-              {(supplier.performance.onTimeDeliveryRate * 100).toFixed(0)}%
-            </TableCell>
-            <TableCell className="text-right tabular-nums text-ink-secondary">{supplier.performance.totalPurchases}</TableCell>
+            {supplier.performance ? (
+              <>
+                <TableCell className="text-right tabular-nums text-ink-secondary">
+                  {(supplier.performance.qualityAcceptanceRate * 100).toFixed(1)}%
+                </TableCell>
+                <TableCell className="text-right tabular-nums text-ink-secondary">
+                  {(supplier.performance.onTimeDeliveryRate * 100).toFixed(0)}%
+                </TableCell>
+                <TableCell className="text-right tabular-nums text-ink-secondary">{supplier.performance.totalPurchases}</TableCell>
+              </>
+            ) : (
+              <TableCell colSpan={3} className="text-right text-xs text-ink-tertiary">
+                No purchase history yet
+              </TableCell>
+            )}
             <TableCell>
               <RiskBadge level={supplier.riskLevel} />
             </TableCell>

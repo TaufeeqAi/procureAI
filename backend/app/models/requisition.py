@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.purchase_order import PurchaseOrder
     from app.models.quote import Quote
     from app.models.rfq import RFQ
+    from app.models.sourcing import SourcingEvent
 
 
 
@@ -61,6 +62,9 @@ class Requisition(OrgScoped, Base):
     application: Mapped[str | None] = mapped_column(String(200), nullable=True)
     drawing_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     drawing_revision_available: Mapped[bool] = mapped_column(Boolean, default=False)
+    # False for catalogue items bought without a drawing; the missing-drawing
+    # check (requisition_service.get_requirement_validation) then doesn't apply.
+    drawing_required: Mapped[bool] = mapped_column(Boolean, default=True)
 
     required_date: Mapped[date] = mapped_column(Date)
     requesting_department: Mapped[str] = mapped_column(String(200))
@@ -76,6 +80,13 @@ class Requisition(OrgScoped, Base):
 
     has_been_analyzed: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # Where the goods are delivered: the GST place of supply. Defaults to the
+    # company's state when the requisition is created.
+    delivery_state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    # Shown to suppliers on the RFQ.
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
@@ -88,3 +99,4 @@ class Requisition(OrgScoped, Base):
         back_populates="requisition", uselist=False, cascade="all, delete-orphan"
     )
     agent_runs: Mapped[list["AgentRun"]] = relationship(back_populates="requisition", cascade="all, delete-orphan")
+    sourcing_event: Mapped["SourcingEvent | None"] = relationship(back_populates="requisition", uselist=False)

@@ -4,8 +4,10 @@ import { WorkflowStepper } from "@/components/procurement/ProcurementTimeline";
 import { RequirementPanel } from "@/components/procurement/RequirementPanel";
 import { PRStatusBadge } from "@/components/procurement/badges";
 import { ButtonLink } from "@/components/ui/Button";
+import { getCurrentOrganization } from "@/lib/api/organizations";
 import { getRequisitionDetail } from "@/lib/api/queries";
 import { formatDate } from "@/lib/utils/format";
+import { stateName } from "@/lib/constants/india";
 import { routes } from "@/lib/constants/routes";
 
 export async function generateMetadata({ params }: { params: Promise<{ prNumber: string }> }) {
@@ -15,8 +17,9 @@ export async function generateMetadata({ params }: { params: Promise<{ prNumber:
 
 export default async function RequisitionOverviewPage({ params }: { params: Promise<{ prNumber: string }> }) {
   const { prNumber } = await params;
-  const detail = await getRequisitionDetail(prNumber);
+  const [detail, organization] = await Promise.all([getRequisitionDetail(prNumber), getCurrentOrganization()]);
   if (!detail) notFound();
+  const canEdit = Boolean(detail.requisition.editable) && organization.permissions.includes("source");
 
   const { requisition, requirementValidation, sourcingState, supplierSummary, workflowState } = detail;
 
@@ -27,7 +30,16 @@ export default async function RequisitionOverviewPage({ params }: { params: Prom
         title={requisition.material.materialName}
         description={`${requisition.material.quantity} ${requisition.material.unit}s · Required ${formatDate(requisition.requiredDate)} · ${requisition.requestingDepartment}`}
         status={<PRStatusBadge status={requisition.status} />}
-        actions={<ButtonLink href={routes.requisitionSourcing(prNumber)} size="sm">Continue to sourcing</ButtonLink>}
+        actions={
+          <>
+            {canEdit && (
+              <ButtonLink href={routes.requisitionEdit(prNumber)} size="sm" variant="secondary">
+                Edit
+              </ButtonLink>
+            )}
+            <ButtonLink href={routes.requisitionSourcing(prNumber)} size="sm">Continue to sourcing</ButtonLink>
+          </>
+        }
       />
 
       <div className="mb-6 rounded-lg border border-border bg-surface px-5 py-4">
@@ -42,6 +54,7 @@ export default async function RequisitionOverviewPage({ params }: { params: Prom
             {requisition.material.partCode && <div className="flex justify-between"><dt className="text-ink-secondary">Part code</dt><dd className="entity-code text-ink-primary">{requisition.material.partCode}</dd></div>}
             <div className="flex justify-between"><dt className="text-ink-secondary">Quantity</dt><dd className="tabular-nums text-ink-primary">{requisition.material.quantity}</dd></div>
             {requisition.material.application && <div className="flex justify-between"><dt className="text-ink-secondary">Application</dt><dd className="text-ink-primary">{requisition.material.application}</dd></div>}
+            {requisition.deliveryStateCode && <div className="flex justify-between"><dt className="text-ink-secondary">Delivery state</dt><dd className="text-ink-primary">{stateName(requisition.deliveryStateCode)}</dd></div>}
             <div className="flex justify-between"><dt className="text-ink-secondary">Department</dt><dd className="text-ink-primary">{requisition.requestingDepartment}</dd></div>
           </dl>
         </div>

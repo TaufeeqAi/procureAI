@@ -4,10 +4,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.models.quote import Quote
+from app.models.requisition import PRStatus
 from app.models.requisition import Requisition as RequisitionModel
 from app.models.rfq import RFQ
+from app.models.sourcing import SourcingEvent
 from app.schemas.common import Money
 from app.schemas.procurement_common import WORKFLOW_STEP_ORDER
 from app.schemas.requisition import (
@@ -17,6 +19,9 @@ from app.schemas.requisition import (
     PRTimelineEntry,
     RequirementValidation,
     RequirementValidationField,
+    RequisitionCreate,
+    RequisitionFields,
+    RequisitionUpdate,
     SourcingState,
     SupplierSummary,
     SupplierSummaryHighlight,
@@ -24,6 +29,23 @@ from app.schemas.requisition import (
     WorkflowStep,
 )
 from app.schemas.requisition import Requisition as RequisitionSchema
+from app.services import numbering
+from app.services.audit_service import record_audit
+
+# Before an RFQ goes out, the requirement can still change.
+EDITABLE_STATUSES = frozenset({PRStatus.RECEIVED, PRStatus.VALIDATING, PRStatus.READY_FOR_SOURCING})
+
+
+def is_editable(pr: RequisitionModel) -> bool:
+    return PRStatus(pr.status) in EDITABLE_STATUSES
+
+
+def blocking_issues(pr: RequisitionModel) -> list[str]:
+    """What stops sourcing from starting (docs/architecture/state-machines.md,
+    "The blocking-requirement rule")."""
+    if pr.drawing_required and not pr.drawing_revision_available:
+        return ["Drawing revision has not been provided."]
+    return []
 
 
 def to_schema(pr: RequisitionModel) -> RequisitionSchema:
@@ -38,6 +60,7 @@ def to_schema(pr: RequisitionModel) -> RequisitionSchema:
             application=pr.application,
             drawing_reference=pr.drawing_reference,
             drawing_revision_available=pr.drawing_revision_available,
+            drawing_required=pr.drawing_required,
         ),
         required_date=pr.required_date,
         requesting_department=pr.requesting_department,
@@ -51,7 +74,104 @@ def to_schema(pr: RequisitionModel) -> RequisitionSchema:
         created_at=pr.created_at,
         updated_at=pr.updated_at,
         has_been_analyzed=pr.has_been_analyzed,
+        delivery_state_code=pr.delivery_state_code,
+        notes=pr.notes,
+        editable=is_editable(pr),
     )
+
+
+_NOT_NULL_FIELDS = frozenset(
+    {
+        "material_name",
+        "quantity",
+        "unit",
+        "required_date",
+        "requesting_department",
+        "drawing_required",
+        "drawing_revision_available",
+    }
+)
+
+
+def _apply(pr: RequisitionModel, data: RequisitionFields, fields: set[str]) -> list[str]:
+    """Copy the given fields onto `pr`; return the names that changed."""
+    changed: list[str] = []
+    for name in sorted(fields):
+        if name == "estimated_value":
+            value = data.estimated_value
+            amount = value.amount if value else None
+            currency = value.currency if value else None
+            if (pr.estimated_value_amount, pr.estimated_value_currency) != (amount, currency):
+                pr.estimated_value_amount, pr.estimated_value_currency = amount, currency
+                changed.append(name)
+            continue
+        value = getattr(data, name)
+        if value is None and name in _NOT_NULL_FIELDS:
+            continue  # these can be changed but not cleared
+        if getattr(pr, name) != value:
+            setattr(pr, name, value)
+            changed.append(name)
+    # Without a drawing requirement there is no revision to confirm.
+    if not pr.drawing_required:
+        pr.drawing_revision_available = False
+    pr.status = PRStatus.RECEIVED if blocking_issues(pr) else PRStatus.READY_FOR_SOURCING
+    return changed
+
+
+async def create_requisition(
+    db: AsyncSession, *, data: RequisitionCreate, organization, actor_user_id: str
+) -> RequisitionSchema:
+    async def build(number: str) -> RequisitionModel:
+        pr = RequisitionModel(
+            pr_number=number,
+            exceptions=[],
+            has_been_analyzed=False,
+            created_by_id=actor_user_id,
+            delivery_state_code=organization.state_code,
+        )
+        _apply(pr, data, set(RequisitionCreate.model_fields) - {"delivery_state_code"})
+        if data.delivery_state_code:
+            pr.delivery_state_code = data.delivery_state_code
+        db.add(pr)
+        return pr
+
+    pr = await numbering.insert_with_number(db, build, RequisitionModel.pr_number, numbering.year_prefix("PR"))
+    db.add(SourcingEvent(requisition_id=pr.id))
+    await record_audit(
+        db,
+        organization_id=organization.id,
+        actor_user_id=actor_user_id,
+        action="requisition.created",
+        entity_type="requisition",
+        entity_id=pr.pr_number,
+        details={"material": pr.material_name, "quantity": pr.quantity},
+    )
+    await db.commit()
+    return to_schema(pr)
+
+
+async def update_requisition(
+    db: AsyncSession, *, pr_number: str, data: RequisitionUpdate, organization_id: str, actor_user_id: str
+) -> RequisitionSchema:
+    pr = await _get_orm_or_404(db, pr_number)
+    if not is_editable(pr):
+        raise ConflictError(
+            "This requisition can't be changed once its RFQ has been sent.", code="requisition_locked"
+        )
+    changed = _apply(pr, data, set(data.model_fields_set))
+    if changed:
+        await record_audit(
+            db,
+            organization_id=organization_id,
+            actor_user_id=actor_user_id,
+            action="requisition.updated",
+            entity_type="requisition",
+            entity_id=pr.pr_number,
+            details={"fields": changed},
+        )
+    await db.commit()
+    await db.refresh(pr)
+    return to_schema(pr)
 
 
 async def list_requisitions(db: AsyncSession, status_filter: str | None = None) -> list[RequisitionSchema]:
@@ -204,18 +324,14 @@ async def get_requirement_validation(db: AsyncSession, pr_number: str) -> Requir
         ),
         RequirementValidationField(
             field="drawingReference",
-            label="Specification",
-            status="CONFIRMED" if pr.drawing_revision_available else "MISSING",
-            confidence=0.95 if pr.drawing_revision_available else None,
+            label="Specification" if pr.drawing_required else "Specification (no drawing needed)",
+            status="CONFIRMED" if (pr.drawing_revision_available or not pr.drawing_required) else "MISSING",
+            confidence=0.95 if (pr.drawing_revision_available or not pr.drawing_required) else None,
         ),
     ]
 
-    blocking_issues = []
-    if not pr.drawing_revision_available:
-        blocking_issues.append("Drawing revision has not been provided.")
-
     return RequirementValidation(
-        pr_id=pr.id, fields=fields, blocking_issues=blocking_issues, evaluated_at=datetime.now(UTC)
+        pr_id=pr.id, fields=fields, blocking_issues=blocking_issues(pr), evaluated_at=datetime.now(UTC)
     )
 
 

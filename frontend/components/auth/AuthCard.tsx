@@ -26,23 +26,4 @@ export function AuthCard({ title, subtitle, children, footer }: {
   );
 }
 
-export function FormError({ message }: { message: string | null }) {
-  if (!message) return null;
-  return (
-    <p role="alert" className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
-      {message}
-    </p>
-  );
-}
-
-export function Field({ id, label, children, hint }: { id: string; label: string; children: ReactNode; hint?: string }) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink-primary">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="mt-1 text-xs text-ink-tertiary">{hint}</p>}
-    </div>
-  );
-}
+export { Field, FormError } from "@/components/ui/Form";

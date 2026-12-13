@@ -8,7 +8,9 @@ export const routes = {
   dashboard: () => "/dashboard",
 
   requisitions: () => "/requisitions",
+  newRequisition: () => "/requisitions/new",
   requisition: (prNumber: string) => `/requisitions/${prNumber}`,
+  requisitionEdit: (prNumber: string) => `/requisitions/${prNumber}/edit`,
   requisitionRequirement: (prNumber: string) => `/requisitions/${prNumber}/requirement`,
   requisitionSourcing: (prNumber: string) => `/requisitions/${prNumber}/sourcing`,
   requisitionCommunication: (prNumber: string) => `/requisitions/${prNumber}/communication`,

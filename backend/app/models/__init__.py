@@ -28,9 +28,11 @@ from app.models.organization import (  # noqa: F401
 from app.models.purchase_order import POLineItem, PurchaseOrder  # noqa: F401
 from app.models.quote import Quote  # noqa: F401
 from app.models.requisition import Requisition  # noqa: F401
-from app.models.rfq import RFQ, RFQRecipient  # noqa: F401
+from app.models.rfq import RFQ, RFQLink, RFQRecipient  # noqa: F401
+from app.models.sourcing import Attachment, Consent, SourcingEvent  # noqa: F401
 from app.models.supplier import (  # noqa: F401
     Supplier,
+    SupplierContact,
     SupplierPriceHistoryPoint,
     SupplierTransactionRecord,
 )

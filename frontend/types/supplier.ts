@@ -33,6 +33,20 @@ export interface SupplierPerformanceTrends {
   quality: PerformanceTrend;
 }
 
+export type ContactSource = "ADDED_BY_BUYER" | "IMPORTED";
+
+/** A person at a supplier whom RFQs go to. */
+export interface SupplierContact {
+  id: string;
+  name: string;
+  email: string | null;
+  /** Digits with country code, e.g. 919876543210. */
+  phone: string | null;
+  isPrimary: boolean;
+  obtainedVia: ContactSource;
+  obtainedAt: ISODateTime;
+}
+
 export interface Supplier {
   id: string;
   code: string;
@@ -40,12 +54,44 @@ export interface Supplier {
   approvalStatus: SupplierApprovalStatus;
   riskLevel: RiskLevel;
   categories: string[];
-  performance?: SupplierPerformanceMetrics;
-  scoreBreakdown?: SupplierScoreBreakdown;
+  /** Missing until the supplier has purchase history. */
+  performance?: SupplierPerformanceMetrics | null;
+  /** Missing until the supplier has purchase history. */
+  scoreBreakdown?: SupplierScoreBreakdown | null;
+  gstin?: string | null;
+  stateCode?: string | null;
+  contacts?: SupplierContact[];
 }
 
-export interface SupplierListItem extends Supplier {
-  performance: SupplierPerformanceMetrics;
+export interface SupplierContactInput {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  isPrimary?: boolean;
+}
+
+export interface SupplierInput {
+  name: string;
+  code?: string | null;
+  categories: string[];
+  gstin: string | null;
+  stateCode: string | null;
+  contact?: SupplierContactInput | null;
+}
+
+export interface SupplierImportRow {
+  row: number;
+  name: string;
+  status: "create" | "skip" | "error";
+  message: string | null;
+}
+
+export interface SupplierImportResult {
+  applied: boolean;
+  created: number;
+  skipped: number;
+  errors: number;
+  rows: SupplierImportRow[];
 }
 
 export interface SupplierPricePoint {
@@ -67,8 +113,8 @@ export interface SupplierTransaction {
 /** Data contract for GET /suppliers/[slug] (Supplier Detail). */
 export interface SupplierDetailData {
   supplier: Supplier;
-  performance: SupplierPerformanceMetrics;
-  scoreBreakdown: SupplierScoreBreakdown;
+  performance: SupplierPerformanceMetrics | null;
+  scoreBreakdown: SupplierScoreBreakdown | null;
   trends: SupplierPerformanceTrends;
   priceHistory: SupplierPricePoint[];
   recentTransactions: SupplierTransaction[];

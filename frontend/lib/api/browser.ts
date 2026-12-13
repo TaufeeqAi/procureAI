@@ -67,3 +67,23 @@ export async function browserRequest<T>(
   }
   return payload as T;
 }
+
+/** Like `browserRequest`, for a multipart upload (the browser sets the
+ *  Content-Type with its boundary). */
+export async function browserUpload<T>(path: string, form: FormData): Promise<T> {
+  const response = await authorizedFetch(`${BROWSER_API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    body: form,
+    cache: "no-store",
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new BrowserApiError(
+      apiErrorMessage(payload, `Upload failed with HTTP ${response.status}`),
+      response.status,
+      apiErrorCode(payload),
+    );
+  }
+  return payload as T;
+}
