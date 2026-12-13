@@ -249,7 +249,9 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The sign-in screen is a placeholder and accepts any input.
+Open `http://localhost:3000` and choose **Try the demo**. To sign in with real accounts, set
+`NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` in `frontend/.env.local` and the matching
+`AUTH_JWKS_URL` and `AUTH_ISSUER` in `backend/.env` (see [Configuration](#configuration)).
 
 ### 4. Verify
 
@@ -276,9 +278,9 @@ Process environment variables take precedence over the `.env` file.
 |---|---|---|
 | `APP_NAME` | `ProcurenixAI` | Title shown in the OpenAPI documentation. |
 | `API_V1_PREFIX` | `/api/v1` | Mount point for all versioned routes. |
-| `ENVIRONMENT` | `development` | Deployment environment label. With `production`, the API refuses to start if `DEBUG` is on, no AI key is set, `DATABASE_URL` points at localhost, or `CORS_ORIGINS_RAW` lists only localhost. |
+| `ENVIRONMENT` | `development` | Deployment environment label. With `production`, the API refuses to start if `DEBUG` is on, no AI key is set, `DATABASE_URL` points at localhost, `CORS_ORIGINS_RAW` lists only localhost, sign-in isn't configured, or the demo is on without a `DEMO_SESSION_SECRET`. |
 | `DEBUG` | `true` | Enables SQL statement echo. Must be `false` in production. |
-| `DEMO_MODE` | `true` | Demonstration-mode flag. |
+| `DEMO_MODE` | `true` | Offers "Try the demo": visitors get a session in the shared Demo Company without an account. |
 | `DATABASE_URL` | `postgresql+asyncpg://procurement:procurement@localhost:5432/procurement_ai` | Async database URL. The sync URL used by Alembic and the checkpointer is derived from it. |
 | `CORS_ORIGINS_RAW` | `http://localhost:3000` | Comma-separated list of allowed browser origins. |
 | `LOG_LEVEL` | `INFO` | Root log level. |
@@ -286,8 +288,15 @@ Process environment variables take precedence over the `.env` file.
 | `SENTRY_DSN` | — | Optional. Sends unhandled errors to Sentry. |
 | `SENTRY_TRACES_SAMPLE_RATE` | `0.0` | Share of requests traced for performance in Sentry. |
 | `AI_RATE_LIMIT_ENABLED` | `true` | Limits the four endpoints that call a model. |
-| `AI_RATE_LIMIT_PER_IP` | `5/minute;40/day` | Allowance per client IP. Units: `second`, `minute`, `hour`, `day`. |
+| `AI_RATE_LIMIT_PER_IP` | `5/minute;40/day` | Allowance per signed-in person, or per IP for demo visitors. Units: `second`, `minute`, `hour`, `day`. |
 | `AI_RATE_LIMIT_GLOBAL` | `300/day` | Allowance across all clients, so the model quota holds even if IPs are faked. |
+| `AUTH_JWKS_URL` | — | **Required in production.** Neon Auth's public keys: `<Auth URL>/.well-known/jwks.json`. Empty means demo sessions only. |
+| `AUTH_ISSUER` | — | **Required in production.** The token issuer: the Auth URL's origin, e.g. `https://ep-xxx.neonauth.<region>.aws.neon.tech`. |
+| `AUTH_AUDIENCE` | issuer | The token audience; Neon Auth uses the issuer. |
+| `AUTH_REQUIRE_VERIFIED_EMAIL` | `true` | Accepting an invitation needs the invited address, verified. |
+| `DEMO_SESSION_SECRET` | random per start | **Required in production with the demo on.** Signs demo sessions; at least 32 random characters. |
+| `DEMO_SESSION_HOURS` | `8` | How long a demo session lasts. |
+| `DEMO_SESSION_RATE_LIMIT` | `10/hour;30/day` | Demo sessions one IP may start. |
 | `GEMINI_API_KEY` | — | **Required for AI features.** Primary model credentials. |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Primary model name. |
 | `GROQ_API_KEY` | — | Optional. Enables automatic fallback to Groq when Gemini fails. |
@@ -308,6 +317,8 @@ Process environment variables take precedence over the `.env` file.
 |---|---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000/api/v1` | Backend base URL **including** the `/api/v1` prefix. |
 | `NEXT_PUBLIC_DEMO_MODE` | — | Reserved for the planned demo-mode indicator. |
+| `NEON_AUTH_BASE_URL` | — | The Neon branch's Auth URL. Empty means "Try the demo" only. Server-side. |
+| `NEON_AUTH_COOKIE_SECRET` | — | Signs the session cookie; at least 32 random characters. Server-side. |
 
 ---
 
@@ -483,6 +494,26 @@ requisition page, the header assistant switches to grounded per-PR Q&A instead.
 All routes are prefixed with `/api/v1`. Responses are camelCase JSON. Errors share one shape:
 `{"code": "<machine_code>", "message": "<human message>"}`. Full schemas are published at `/docs`.
 
+Every route except `/auth/demo`, `GET /invitations/{token}` and the health checks needs
+`Authorization: Bearer <token>`: a Neon Auth token, or a demo session from `POST /auth/demo`.
+Business routes act in one company: the one named by the `X-Organization-ID` header, or the
+caller's first company. A missing or invalid token answers `401`; a company the caller doesn't
+belong to, or a role that doesn't allow the action, answers `403`.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/auth/demo` | Start a demo session (rate-limited per IP). |
+| `GET` | `/me` | The signed-in user and their companies. |
+| `POST` | `/organizations` | Create a company; the caller becomes its owner. Not for demo sessions. |
+| `GET`, `PATCH` | `/organization` | The current company, with the caller's role and permissions; change its name, GSTIN or state (admins). |
+| `GET` | `/organization/members` | Members, roles and approval limits. |
+| `PATCH`, `DELETE` | `/organization/members/{id}` | Change a member's role or approval limit, or remove them (admins; only owners touch owners; the last owner stays). |
+| `GET`, `POST` | `/organization/invitations` | Pending invitations; invite by email (returns the link's token once). |
+| `DELETE` | `/organization/invitations/{id}` | Withdraw an invitation. |
+| `GET` | `/invitations/{token}` | What an invitation offers. No sign-in needed. |
+| `POST` | `/invitations/{token}/accept` | Join the company; the signed-in, verified email must match. |
+| `GET` | `/organization/audit-events` | The company's audit log (admins). |
+
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/dashboard` | Command-centre KPIs, decision queue and opportunities. |
@@ -499,7 +530,7 @@ All routes are prefixed with `/api/v1`. Responses are camelCase JSON. Errors sha
 | `GET` | `/requisitions/{pr_number}/intelligence` | Deterministic truth: scores, risk, benchmark, recommendation. |
 | `GET` | `/requisitions/{pr_number}/what-if` | What-if re-scoring. |
 | `GET` | `/requisitions/{pr_number}/approval` | The recorded approval (404 `approval_not_found` until approved). |
-| `POST` | `/requisitions/{pr_number}/approval` | Approve a supplier. Requires an `Idempotency-Key` header; 201 on create, 200 on replay, 409 if already approved or not approvable, 422 if the supplier has no quote, 403 if its quote needs review. |
+| `POST` | `/requisitions/{pr_number}/approval` | Approve a supplier, as the signed-in approver. Requires an `Idempotency-Key` header; 201 on create, 200 on replay, 409 if already approved or not approvable, 422 if the supplier has no quote, 403 if its quote needs review, the caller's role can't approve, or the total is above their approval limit. |
 | `GET` | `/rfqs`, `/rfqs/{rfq_number}` | RFQs. |
 | `GET` | `/quotes`, `/quotes/{quote_reference}` | Quotes. |
 | `GET` | `/suppliers`, `/suppliers/{code}` | Suppliers, scorecards, price history, transactions. |
@@ -516,7 +547,7 @@ All routes are prefixed with `/api/v1`. Responses are camelCase JSON. Errors sha
 | `GET` | `/health/ready` | Readiness probe (unversioned): 503 if the database can't be reached. |
 
 Requests to the four endpoints that call a model return `429` with a `Retry-After` header once
-a client's allowance is used up (see `AI_RATE_LIMIT_*`). Every response carries an
+a client's allowance is used up (see `AI_RATE_LIMIT_*`). Viewers can't call them. Every response carries an
 `X-Request-ID` header, which also appears on the matching log lines.
 
 ---
@@ -525,7 +556,9 @@ a client's allowance is used up (see `AI_RATE_LIMIT_*`). Every response carries 
 
 | Route | Purpose |
 |---|---|
-| `/login` | Sign-in screen (placeholder — no authentication yet). |
+| `/login`, `/signup` | Sign in or create an account (email and password with an emailed code, or Google), or "Try the demo". |
+| `/onboarding` | Create your company. |
+| `/invite/[token]` | Accept an invitation. |
 | `/dashboard` | Command centre: KPIs, decision queue, AI opportunities, pipeline, standing brief. |
 | `/requisitions` | PR queue with status filters. |
 | `/requisitions/[prNumber]` | Workspace: overview, `requirement`, `sourcing`, `communication`, `quotes`, `decision`, `approval`, `timeline`. |
@@ -588,13 +621,14 @@ Engineering conventions enforced in review:
 
 | Topic | Current state | Required before production |
 |---|---|---|
-| Authentication / authorisation | Not implemented; the login page is a placeholder, and approvals are recorded without an approver identity (`approved_by_id` is empty). | Add an identity provider (OIDC/SAML) and a `CurrentUser` dependency (see `app/api/deps.py`) with role-based access. |
+| Authentication / authorisation | Neon Auth issues short-lived EdDSA tokens; the API verifies them against the JWKS (`app/core/auth.py`). Roles and approval limits live in our own tables (`app/core/permissions.py`). Demo sessions are signed by the API and reach only the Demo Company. | Replace Neon's shared Google credentials with your own OAuth app; add your own email sender. |
+| Company isolation | Two layers: every ORM query on a company table is filtered by the current company, and Postgres row-level security hides other companies' rows from the `procurenix_app` role each request switches to (`app/core/tenancy.py`). `tests/api/test_isolation.py` checks both. | Keep every new business table on `OrgScoped`; the migration that adds it must enable RLS with the same policy. |
 | Data sent to model providers | Requisition, quote and supplier facts are sent to Google Gemini and, on fallback, Groq. | Review data-processing agreements, residency and retention with each provider; restrict fields if required. |
 | Secrets | Read from environment variables, or `backend/.env` locally. `backend/.dockerignore` keeps `.env` out of the image. | Inject secrets through the host's secret store. |
-| Model quota abuse | The four endpoints that call a model are rate-limited per IP and globally, in memory. | Move the counters to a shared store (Redis) before running more than one instance. |
+| Model quota abuse | The four endpoints that call a model are rate-limited per person (per IP for demo visitors) and globally, in memory; so is starting a demo session. | Move the counters to a shared store (Redis) before running more than one instance. |
 | AI write access | None. Agents use read-only, closure-bound tools and cannot address arbitrary records. | Keep AI read-only; route any future mutations through human-approved endpoints with idempotency keys. |
 | Transport / CORS | CORS restricted to configured origins; credentials allowed. | Terminate TLS at the ingress; set production origins explicitly. |
-| Demo data reset | `seed/seed.py` drops and recreates every ORM table. | Never run the seed against a non-disposable database. |
+| Demo data reset | `seed/seed.py` empties and refills the Demo Company only. | Other companies' data is never touched. |
 
 ---
 
@@ -605,7 +639,9 @@ Engineering conventions enforced in review:
   response buffering on the SSE route at any proxy (the API already sends
   `X-Accel-Buffering: no`).
 - **Migrations** — run `alembic upgrade head` as a release step, then
-  `python -m scripts.setup_langgraph_checkpointer` once per database.
+  `python -m scripts.setup_langgraph_checkpointer` once per database. Run them as the same
+  database role the API connects with: the migration creates the `procurenix_app` role and
+  lets the role that ran it switch to it, which every request does.
 - **Docker Compose** — `backend/docker-compose.yml` is a development stack: it re-seeds the
   database on every start and must not be used as-is in production.
 - **Frontend** — `npm run build && npm run start`, or any Next.js-compatible host. Set
@@ -642,20 +678,23 @@ Engineering conventions enforced in review:
 | 5 | LangGraph multi-agent orchestration with validation | ✅ Complete |
 | 6 | Real AI wired into the UI: streaming, Q&A, global assistant | ✅ Complete |
 | 7 | Hardening: demo reset, demo-mode indicator, quality gates | ⏳ Planned |
+| 8 | Foundations and live demo: hosting, CI, error tracking, rate limits, real data on every screen | ✅ Complete |
+| 9 | Companies, sign-in and roles: Neon Auth, per-company data with row-level security, invitations, approval limits | ✅ Complete |
 
-Beyond milestone 7: authentication and RBAC, further write workflows (RFQ dispatch, PO creation)
-on the same idempotent pattern as approvals, a document-extraction service for quotes, e-mail and
-ERP integrations, and tracing.
+Next: further write workflows (RFQ dispatch, PO creation) on the same idempotent pattern as
+approvals, invitation emails, a document-extraction service for quotes, ERP integrations, and
+tracing.
 
 ---
 
 ## Known limitations
 
-- No authentication or authorisation; approvals carry no approver identity yet.
+- Invitations are shared as links; they aren't emailed yet.
+- A new company starts empty and can't yet create requisitions or suppliers; the Demo Company
+  shows the full workflow.
 - Approval is the only write path. RFQ dispatch and PO creation are not implemented.
 - Quote fields cannot be re-extracted: there is no document-extraction service, so the quote
   screen's **Reload fields** action re-reads the stored extraction.
-- A few views still read fixture data (current user profile, negotiations tab).
 
 ---
 
