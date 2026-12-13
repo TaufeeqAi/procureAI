@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from app.calculations.supplier_score import SUPPLIER_SCORE_CONFIG, SupplierScoreInput, compute_supplier_score
+from app.calculations.supplier_score import SUPPLIER_SCORE_CONFIG
 
 
 @dataclass(frozen=True, slots=True)

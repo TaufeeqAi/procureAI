@@ -37,10 +37,12 @@ def _activity(agent: str, label: str, status: str, detail: str, model: str | Non
 def _stream_activity(
     writer: StreamWriter, agent: str, label: str, status: str, detail: str, model: str | None = None
 ) -> None:
-    writer({
-        "kind": "activity",
-        "activity": _activity(agent, label, status, detail, model),
-    })
+    writer(
+        {
+            "kind": "activity",
+            "activity": _activity(agent, label, status, detail, model),
+        }
+    )
 
 
 def build_procurement_graph(
@@ -59,59 +61,147 @@ def build_procurement_graph(
     analyst_agent = ProcurementAnalystAgent(ai_settings, groq_api_key, gemini_api_key, gemini_model)
 
     async def requirement_node(state: ProcurementState, writer: StreamWriter):
-        _stream_activity(writer, requirement_agent.name, requirement_agent.label, "started", "Reading the requisition and requirement constraints.")
+        _stream_activity(
+            writer,
+            requirement_agent.name,
+            requirement_agent.label,
+            "started",
+            "Reading the requisition and requirement constraints.",
+        )
         try:
             result = await requirement_agent.run(state["facts"])
         except Exception as exc:
-            _stream_activity(writer, requirement_agent.name, requirement_agent.label, "failed", "Requirement analysis failed.")
+            _stream_activity(
+                writer, requirement_agent.name, requirement_agent.label, "failed", "Requirement analysis failed."
+            )
             raise exc
-        _stream_activity(writer, requirement_agent.name, requirement_agent.label, "complete", "Requirement normalized and constraints extracted.", requirement_agent.model_used)
+        _stream_activity(
+            writer,
+            requirement_agent.name,
+            requirement_agent.label,
+            "complete",
+            "Requirement normalized and constraints extracted.",
+            requirement_agent.model_used,
+        )
         return {
             "requirement": result.model_dump(mode="json"),
-            "activity": [_activity(requirement_agent.name, requirement_agent.label, "complete", "Requirement normalized and constraints extracted.", requirement_agent.model_used)],
+            "activity": [
+                _activity(
+                    requirement_agent.name,
+                    requirement_agent.label,
+                    "complete",
+                    "Requirement normalized and constraints extracted.",
+                    requirement_agent.model_used,
+                )
+            ],
         }
 
     async def supplier_node(state: ProcurementState, writer: StreamWriter):
-        _stream_activity(writer, supplier_agent.name, supplier_agent.label, "started", "Interpreting deterministic supplier ranking and trade-offs.")
+        _stream_activity(
+            writer,
+            supplier_agent.name,
+            supplier_agent.label,
+            "started",
+            "Interpreting deterministic supplier ranking and trade-offs.",
+        )
         try:
             result = await supplier_agent.run(state["facts"])
         except Exception as exc:
             _stream_activity(writer, supplier_agent.name, supplier_agent.label, "failed", "Supplier analysis failed.")
             raise exc
-        _stream_activity(writer, supplier_agent.name, supplier_agent.label, "complete", "Supplier ranking and trade-offs interpreted from deterministic facts.", supplier_agent.model_used)
+        _stream_activity(
+            writer,
+            supplier_agent.name,
+            supplier_agent.label,
+            "complete",
+            "Supplier ranking and trade-offs interpreted from deterministic facts.",
+            supplier_agent.model_used,
+        )
         return {
             "supplier_analysis": result.model_dump(mode="json"),
-            "activity": [_activity(supplier_agent.name, supplier_agent.label, "complete", "Supplier ranking and trade-offs interpreted from deterministic facts.", supplier_agent.model_used)],
+            "activity": [
+                _activity(
+                    supplier_agent.name,
+                    supplier_agent.label,
+                    "complete",
+                    "Supplier ranking and trade-offs interpreted from deterministic facts.",
+                    supplier_agent.model_used,
+                )
+            ],
         }
 
     async def quote_node(state: ProcurementState, writer: StreamWriter):
-        _stream_activity(writer, quote_agent.name, quote_agent.label, "started", "Reviewing quote validation and commercial signals.")
+        _stream_activity(
+            writer, quote_agent.name, quote_agent.label, "started", "Reviewing quote validation and commercial signals."
+        )
         try:
             result = await quote_agent.run(state["facts"])
         except Exception as exc:
             _stream_activity(writer, quote_agent.name, quote_agent.label, "failed", "Quote analysis failed.")
             raise exc
-        _stream_activity(writer, quote_agent.name, quote_agent.label, "complete", "Quote validation and commercial observations interpreted.", quote_agent.model_used)
+        _stream_activity(
+            writer,
+            quote_agent.name,
+            quote_agent.label,
+            "complete",
+            "Quote validation and commercial observations interpreted.",
+            quote_agent.model_used,
+        )
         return {
             "quote_analysis": result.model_dump(mode="json"),
-            "activity": [_activity(quote_agent.name, quote_agent.label, "complete", "Quote validation and commercial observations interpreted.", quote_agent.model_used)],
+            "activity": [
+                _activity(
+                    quote_agent.name,
+                    quote_agent.label,
+                    "complete",
+                    "Quote validation and commercial observations interpreted.",
+                    quote_agent.model_used,
+                )
+            ],
         }
 
     async def risk_node(state: ProcurementState, writer: StreamWriter):
-        _stream_activity(writer, risk_agent.name, risk_agent.label, "started", "Interpreting deterministic delivery, quality, and supplier risk signals.")
+        _stream_activity(
+            writer,
+            risk_agent.name,
+            risk_agent.label,
+            "started",
+            "Interpreting deterministic delivery, quality, and supplier risk signals.",
+        )
         try:
             result = await risk_agent.run(state["facts"])
         except Exception as exc:
             _stream_activity(writer, risk_agent.name, risk_agent.label, "failed", "Risk analysis failed.")
             raise exc
-        _stream_activity(writer, risk_agent.name, risk_agent.label, "complete", "Deterministic risk findings translated into mitigations.", risk_agent.model_used)
+        _stream_activity(
+            writer,
+            risk_agent.name,
+            risk_agent.label,
+            "complete",
+            "Deterministic risk findings translated into mitigations.",
+            risk_agent.model_used,
+        )
         return {
             "risk_analysis": result.model_dump(mode="json"),
-            "activity": [_activity(risk_agent.name, risk_agent.label, "complete", "Deterministic risk findings translated into mitigations.", risk_agent.model_used)],
+            "activity": [
+                _activity(
+                    risk_agent.name,
+                    risk_agent.label,
+                    "complete",
+                    "Deterministic risk findings translated into mitigations.",
+                    risk_agent.model_used,
+                )
+            ],
         }
 
     async def negotiation_node(state: ProcurementState, writer: StreamWriter):
-        _stream_activity(writer, negotiation_agent.name, negotiation_agent.label, "started", "Drafting a negotiation position from the benchmark and risk context.")
+        _stream_activity(
+            writer,
+            negotiation_agent.name,
+            negotiation_agent.label,
+            "started",
+            "Drafting a negotiation position from the benchmark and risk context.",
+        )
         facts = {
             **state["facts"],
             "supplier_analysis": state.get("supplier_analysis", {}),
@@ -120,16 +210,39 @@ def build_procurement_graph(
         try:
             result = await negotiation_agent.run(facts)
         except Exception as exc:
-            _stream_activity(writer, negotiation_agent.name, negotiation_agent.label, "failed", "Negotiation drafting failed.")
+            _stream_activity(
+                writer, negotiation_agent.name, negotiation_agent.label, "failed", "Negotiation drafting failed."
+            )
             raise exc
-        _stream_activity(writer, negotiation_agent.name, negotiation_agent.label, "complete", "Negotiation draft generated from quote and benchmark evidence.", negotiation_agent.model_used)
+        _stream_activity(
+            writer,
+            negotiation_agent.name,
+            negotiation_agent.label,
+            "complete",
+            "Negotiation draft generated from quote and benchmark evidence.",
+            negotiation_agent.model_used,
+        )
         return {
             "negotiation": result.model_dump(mode="json"),
-            "activity": [_activity(negotiation_agent.name, negotiation_agent.label, "complete", "Negotiation draft generated from quote and benchmark evidence.", negotiation_agent.model_used)],
+            "activity": [
+                _activity(
+                    negotiation_agent.name,
+                    negotiation_agent.label,
+                    "complete",
+                    "Negotiation draft generated from quote and benchmark evidence.",
+                    negotiation_agent.model_used,
+                )
+            ],
         }
 
     async def analyst_node(state: ProcurementState, writer: StreamWriter):
-        _stream_activity(writer, analyst_agent.name, analyst_agent.label, "started", "Synthesizing the decision narrative against the authoritative facts.")
+        _stream_activity(
+            writer,
+            analyst_agent.name,
+            analyst_agent.label,
+            "started",
+            "Synthesizing the decision narrative against the authoritative facts.",
+        )
         facts = {
             **state["facts"],
             "requirement": state.get("requirement", {}),
@@ -141,12 +254,29 @@ def build_procurement_graph(
         try:
             result = await analyst_agent.run(facts)
         except Exception as exc:
-            _stream_activity(writer, analyst_agent.name, analyst_agent.label, "failed", "Procurement analyst synthesis failed.")
+            _stream_activity(
+                writer, analyst_agent.name, analyst_agent.label, "failed", "Procurement analyst synthesis failed."
+            )
             raise exc
-        _stream_activity(writer, analyst_agent.name, analyst_agent.label, "complete", "Decision recommendation synthesized and structured.", analyst_agent.model_used)
+        _stream_activity(
+            writer,
+            analyst_agent.name,
+            analyst_agent.label,
+            "complete",
+            "Decision recommendation synthesized and structured.",
+            analyst_agent.model_used,
+        )
         return {
             "final_analysis": result.model_dump(mode="json"),
-            "activity": [_activity(analyst_agent.name, analyst_agent.label, "complete", "Decision recommendation synthesized and structured.", analyst_agent.model_used)],
+            "activity": [
+                _activity(
+                    analyst_agent.name,
+                    analyst_agent.label,
+                    "complete",
+                    "Decision recommendation synthesized and structured.",
+                    analyst_agent.model_used,
+                )
+            ],
         }
 
     builder = StateGraph(ProcurementState)

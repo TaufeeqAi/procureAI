@@ -6,7 +6,7 @@ from app.ai.errors import AIOutputValidationError
 def validate_agent_outputs(result: dict, facts: dict) -> None:
     candidates = facts["deterministic_intelligence"]["candidates"]
     allowed_suppliers = {item["supplier_id"] for item in candidates}
-    
+
     # CRITICAL: Allow BOTH quote_id and quote_reference to prevent mismatches
     allowed_quotes = set()
     for item in candidates:
@@ -14,14 +14,15 @@ def validate_agent_outputs(result: dict, facts: dict) -> None:
             allowed_quotes.add(item["quote_id"])
         if item.get("quote_reference"):
             allowed_quotes.add(item["quote_reference"])
-            
+
     allowed_evidence = set(facts["evidence_catalog"])
     winner = facts["deterministic_intelligence"]["recommended_supplier_id"]
 
     supplier = result.get("supplier_analysis", {})
     if supplier and supplier.get("recommended_supplier_id") != winner:
         raise AIOutputValidationError(
-            f"Supplier Agent selected '{supplier.get('recommended_supplier_id')}', expected deterministic winner '{winner}'."
+            f"Supplier Agent selected '{supplier.get('recommended_supplier_id')}', "
+            f"expected deterministic winner '{winner}'."
         )
     for item in supplier.get("shortlist", []):
         if item.get("supplier_id") not in allowed_suppliers:
@@ -36,9 +37,7 @@ def validate_agent_outputs(result: dict, facts: dict) -> None:
         evidence_ids = set((result.get(key) or {}).get("evidence_ids", []))
         unknown = evidence_ids - allowed_evidence
         if unknown:
-            raise AIOutputValidationError(
-                f"{key} referenced unknown evidence IDs: {', '.join(sorted(unknown))}."
-            )
+            raise AIOutputValidationError(f"{key} referenced unknown evidence IDs: {', '.join(sorted(unknown))}.")
 
     negotiation = result.get("negotiation", {})
     if negotiation and negotiation.get("supplier_id") not in allowed_suppliers:

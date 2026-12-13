@@ -137,11 +137,12 @@ export function useProcurementAI(prNumber: string) {
     }
   }, [handleEvent, prNumber]);
 
+  const threadId = run?.threadId;
   const ask = useCallback(async (question: string) => {
     setAsking(true);
     setError(null);
     try {
-      const exchange = await askProcurementAI(prNumber, { question, threadId: run?.threadId });
+      const exchange = await askProcurementAI(prNumber, { question, threadId });
       setQuestions((current) => [...current, exchange]);
       return exchange;
     } catch (err) {
@@ -150,7 +151,7 @@ export function useProcurementAI(prNumber: string) {
     } finally {
       setAsking(false);
     }
-  }, [prNumber, run?.threadId]);
+  }, [prNumber, threadId]);
 
   return { status, activity, run, error, questions, asking, start, cancel, reset, ask };
 }

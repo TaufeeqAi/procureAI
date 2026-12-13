@@ -9,7 +9,6 @@ from app.schemas.common import (
     RiskLevel,
 )
 
-
 AgentKind = Literal[
     "REQUIREMENT_AGENT",
     "SUPPLIER_INTELLIGENCE_AGENT",

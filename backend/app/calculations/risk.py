@@ -48,13 +48,15 @@ def assess_quote_risk(
 ) -> QuoteRiskAssessment:
     if lead_time_days < 0:
         raise ValueError("lead time must be non-negative")
-    expected = (received_at.date() + timedelta(days=lead_time_days))
+    expected = received_at.date() + timedelta(days=lead_time_days)
     slack = (required_date - expected).days
     findings: list[RiskFinding] = []
     level: RiskLevel = "LOW"
 
     if not quote_valid:
-        findings.append(RiskFinding("QUOTE_INVALID", "HIGH", "Quote requires review before it can support a commitment."))
+        findings.append(
+            RiskFinding("QUOTE_INVALID", "HIGH", "Quote requires review before it can support a commitment.")
+        )
         level = _max_level(level, "HIGH")
 
     if expected > required_date:

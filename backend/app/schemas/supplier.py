@@ -3,7 +3,6 @@ from typing import Literal
 
 from app.schemas.common import CamelModel, Money, RiskLevel
 
-
 SupplierApprovalStatus = Literal[
     "APPROVED",
     "PENDING_APPROVAL",

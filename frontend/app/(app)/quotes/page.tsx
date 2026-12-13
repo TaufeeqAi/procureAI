@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { getQuoteComparisonFor, listQuotes, listRequisitions } from "@/lib/api/queries";
-import { formatMoney } from "@/lib/utils/format";
 import { routes } from "@/lib/constants/routes";
 
 export const metadata = { title: "Quotes" };

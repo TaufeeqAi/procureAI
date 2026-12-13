@@ -55,3 +55,7 @@ select = ["E", "F", "I", "UP", "B", "ASYNC"]
 # worse artificially wrapped than left on one line — this is data, not
 # logic, and the 120-char rule exists for the latter.
 "seed/seed.py" = ["E501"]
+# Prompt text and Alembic's generated migrations: long lines are content,
+# not logic, for the same reason.
+"app/ai/prompts.py" = ["E501"]
+"alembic/versions/*.py" = ["E501"]

@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, Query
 
@@ -19,13 +20,13 @@ async def get_procurement_intelligence(pr_number: str, db: DbSession) -> Procure
 async def get_what_if(
     pr_number: str,
     db: DbSession,
-    required_date: date | None = Query(default=None),
-    quantity: int | None = Query(default=None, gt=0),
-    price: float = Query(default=0.30, ge=0),
-    quality: float = Query(default=0.25, ge=0),
-    delivery: float = Query(default=0.25, ge=0),
-    commercial: float = Query(default=0.20, ge=0),
-    risk: float = Query(default=0.00, ge=0),
+    required_date: date | None = None,
+    quantity: Annotated[int | None, Query(gt=0)] = None,
+    price: Annotated[float, Query(ge=0)] = 0.30,
+    quality: Annotated[float, Query(ge=0)] = 0.25,
+    delivery: Annotated[float, Query(ge=0)] = 0.25,
+    commercial: Annotated[float, Query(ge=0)] = 0.20,
+    risk: Annotated[float, Query(ge=0)] = 0.00,
 ) -> WhatIfResponse:
     pr = await intelligence_service._load_pr(db, pr_number)
     return await intelligence_service.build_what_if(

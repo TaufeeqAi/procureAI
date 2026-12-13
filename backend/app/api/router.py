@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api import (
     ai,
     approvals,
+    chat,
     communications,
     dashboard,
     deliveries,
@@ -15,7 +16,6 @@ from app.api import (
     rfqs,
     search,
     suppliers,
-    chat,
 )
 
 api_router = APIRouter()

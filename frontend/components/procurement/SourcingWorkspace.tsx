@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SupplierCard } from "@/components/suppliers/SupplierCard";
 import { RFQComposer } from "@/components/rfq/RFQComposer";
@@ -42,28 +42,18 @@ export function SourcingWorkspace({
   }, [prNumber, router]);
   const [viewedEvidence, setViewedEvidence] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
-  const [drawerSupplierId, setDrawerSupplierId] = useState<string | null>(null);
-
+  // The evidence drawer belongs to the page it was opened on, so it closes
+  // when the route changes, and when fresh data no longer lists its supplier.
+  const [openDrawer, setOpenDrawer] = useState<{ supplierId: string; pathname: string } | null>(null);
+  const drawerSupplierId = openDrawer?.pathname === pathname ? openDrawer.supplierId : null;
   const drawerCandidate = candidates.find((c) => c.supplier.id === drawerSupplierId);
 
   const handleDrawerClose = useCallback(() => {
     if (drawerSupplierId) {
       setViewedEvidence((prev) => new Set(prev).add(drawerSupplierId));
     }
-    setDrawerSupplierId(null);
+    setOpenDrawer(null);
   }, [drawerSupplierId]);
-
-  // ✅ FIX: Force close drawer on mount and route change
-  useEffect(() => {
-    setDrawerSupplierId(null);
-  }, [pathname]);
-
-  // ✅ FIX: Also close drawer when candidates change (fresh data)
-  useEffect(() => {
-    if (drawerSupplierId && !candidates.find(c => c.supplier.id === drawerSupplierId)) {
-      setDrawerSupplierId(null);
-    }
-  }, [candidates, drawerSupplierId]);
 
   return (
     <div className="space-y-8">
@@ -92,7 +82,7 @@ export function SourcingWorkspace({
               candidate={candidate}
               evidenceViewed={viewedEvidence.has(candidate.supplier.id)}
               onViewEvidence={() => {
-                setDrawerSupplierId(candidate.supplier.id);
+                setOpenDrawer({ supplierId: candidate.supplier.id, pathname });
               }}
               onSelect={() => setSelected(candidate.supplier.id)}
               selected={selected === candidate.supplier.id}

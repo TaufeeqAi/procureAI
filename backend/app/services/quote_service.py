@@ -10,9 +10,9 @@ from app.calculations.supplier_score import (
     SupplierScoreInput,
     compute_supplier_score,
     score_commercial,
+    score_delivery,
     score_from_relative_price,
     score_quality,
-    score_delivery,
 )
 from app.core.exceptions import NotFoundError
 from app.models.quote import Quote as QuoteModel
@@ -53,7 +53,9 @@ def to_schema(q: QuoteModel, pr_number: str) -> Quote:
 
 
 async def list_quotes(db: AsyncSession) -> list[Quote]:
-    result = await db.execute(select(QuoteModel).options(selectinload(QuoteModel.supplier), selectinload(QuoteModel.requisition)))
+    result = await db.execute(
+        select(QuoteModel).options(selectinload(QuoteModel.supplier), selectinload(QuoteModel.requisition))
+    )
     return [to_schema(q, q.requisition.pr_number) for q in result.scalars().all()]
 
 
@@ -90,10 +92,14 @@ async def get_quote_comparison(db: AsyncSession, pr_number: str) -> QuoteCompari
             received_at=q.received_at,
             required_date=pr.required_date,
             lead_time_days=q.lead_time_days,
-            supplier_risk_level=supplier.risk_level.value if hasattr(supplier.risk_level, "value") else supplier.risk_level,
+            supplier_risk_level=supplier.risk_level.value
+            if hasattr(supplier.risk_level, "value")
+            else supplier.risk_level,
             on_time_delivery_rate=supplier.on_time_delivery_rate,
             quality_acceptance_rate=supplier.quality_acceptance_rate,
-            quote_valid=q.validation_status.value == "VALID" if hasattr(q.validation_status, "value") else q.validation_status == "VALID",
+            quote_valid=q.validation_status.value == "VALID"
+            if hasattr(q.validation_status, "value")
+            else q.validation_status == "VALID",
         )
         score = compute_supplier_score(
             SupplierScoreInput(

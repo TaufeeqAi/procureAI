@@ -186,7 +186,7 @@ function normalizeRun(payload: Record<string, unknown>): ProcurementAIRun {
       recommendationState: String(rec.recommendationState ?? "INSUFFICIENT_DATA") as RecommendationState,
       overallScore: Number(rec.overallScore ?? 0),
       generatedAt: String(rec.generatedAt ?? new Date().toISOString()),
-      dimensions: (rec.dimensions as any) ?? {
+      dimensions: (rec.dimensions as ProcurementAIRun["recommendation"]["dimensions"] | undefined) ?? {
         price: { value: 0, label: "Price" },
         quality: { value: 0, label: "Quality" },
         delivery: { value: 0, label: "Delivery" },

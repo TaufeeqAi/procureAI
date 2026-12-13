@@ -2,7 +2,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.calculations.supplier_score import SUPPLIER_SCORE_CONFIG
 from app.core.exceptions import NotFoundError
 from app.models.supplier import Supplier as SupplierModel
 from app.schemas.common import Money

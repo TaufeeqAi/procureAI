@@ -1,13 +1,20 @@
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.ai import AgentRun, PolicyCheck, ProcurementRecommendation, RecommendationAlternative, RecommendationDimensions, RiskFlag, ScoreDimension
+from app.models.ai_recommendation import AgentRun as AgentRunModel
+from app.models.requisition import Requisition
+from app.schemas.ai import (
+    AgentRun,
+    PolicyCheck,
+    ProcurementRecommendation,
+    RecommendationAlternative,
+    RecommendationDimensions,
+    RiskFlag,
+    ScoreDimension,
+)
 from app.schemas.common import EvidenceReference
 from app.services import ai_run_service
 from app.services.intelligence_service import build_procurement_truth
-from app.models.ai_recommendation import AgentRun as AgentRunModel
-from app.models.requisition import Requisition
 
 
 async def get_recommendation(db: AsyncSession, pr_number: str) -> ProcurementRecommendation | None:
@@ -26,11 +33,7 @@ async def get_recommendation(db: AsyncSession, pr_number: str) -> ProcurementRec
     winner = next(item for item in truth.suppliers if item.supplier_id == rec.supplier_id)
 
     live = await ai_run_service.get_live_recommendation(db, truth.pr_id)
-    if (
-        live is not None
-        and live.supplier_id == rec.supplier_id
-        and abs(live.overall_score - rec.overall_score) < 1e-6
-    ):
+    if live is not None and live.supplier_id == rec.supplier_id and abs(live.overall_score - rec.overall_score) < 1e-6:
         return ai_run_service.recommendation_from_row(live, pr_id=truth.pr_id, supplier_name=winner.supplier_name)
 
     runner = truth.suppliers[1:3]
@@ -58,10 +61,20 @@ async def get_recommendation(db: AsyncSession, pr_number: str) -> ProcurementRec
         for finding in (winner.risk_assessment.findings if winner.risk_assessment else [])
     ]
     dimensions = RecommendationDimensions(
-        price=ScoreDimension(value=winner.price_score / 100.0, label="Price", detail="Deterministic relative-price score"),
-        quality=ScoreDimension(value=winner.quality_score / 100.0, label="Quality", detail="Historical acceptance rate"),
-        delivery=ScoreDimension(value=winner.delivery_score / 100.0, label="Delivery", detail="Historical on-time delivery rate"),
-        commercial_terms=ScoreDimension(value=winner.commercial_score / 100.0, label="Commercial terms", detail="Payment terms versus configured target"),
+        price=ScoreDimension(
+            value=winner.price_score / 100.0, label="Price", detail="Deterministic relative-price score"
+        ),
+        quality=ScoreDimension(
+            value=winner.quality_score / 100.0, label="Quality", detail="Historical acceptance rate"
+        ),
+        delivery=ScoreDimension(
+            value=winner.delivery_score / 100.0, label="Delivery", detail="Historical on-time delivery rate"
+        ),
+        commercial_terms=ScoreDimension(
+            value=winner.commercial_score / 100.0,
+            label="Commercial terms",
+            detail="Payment terms versus configured target",
+        ),
         risk=ScoreDimension(value=winner.risk_score / 100.0, label="Risk", detail="Deterministic risk rules"),
     )
     return ProcurementRecommendation(
@@ -81,7 +94,11 @@ async def get_recommendation(db: AsyncSession, pr_number: str) -> ProcurementRec
         policy_checks=[
             PolicyCheck(label="Supplier is approved", passed=True),
             PolicyCheck(label="Recommendation is deterministic", passed=True, detail=f"{winner.score_config_version}"),
-            PolicyCheck(label="Evidence sample threshold met", passed=winner.historical_sample_size >= 3, detail=f"{winner.historical_sample_size} historical transactions"),
+            PolicyCheck(
+                label="Evidence sample threshold met",
+                passed=winner.historical_sample_size >= 3,
+                detail=f"{winner.historical_sample_size} historical transactions",
+            ),
         ],
         alternatives=[
             RecommendationAlternative(
@@ -103,8 +120,17 @@ async def get_agent_runs(db: AsyncSession, pr_number: str) -> list[AgentRun]:
         return []
     runs_result = await db.execute(select(AgentRunModel).where(AgentRunModel.requisition_id == pr.id))
     return [
-        AgentRun(id=r.id, agent=r.agent, label=r.label, status=r.status, pr_id=r.requisition_id,
-                 summary=r.summary, output_href=r.output_href, started_at=r.started_at, completed_at=r.completed_at)
+        AgentRun(
+            id=r.id,
+            agent=r.agent,
+            label=r.label,
+            status=r.status,
+            pr_id=r.requisition_id,
+            summary=r.summary,
+            output_href=r.output_href,
+            started_at=r.started_at,
+            completed_at=r.completed_at,
+        )
         for r in runs_result.scalars().all()
     ]
 
@@ -112,7 +138,16 @@ async def get_agent_runs(db: AsyncSession, pr_number: str) -> list[AgentRun]:
 async def list_all_agent_runs(db: AsyncSession) -> list[AgentRun]:
     result = await db.execute(select(AgentRunModel))
     return [
-        AgentRun(id=r.id, agent=r.agent, label=r.label, status=r.status, pr_id=r.requisition_id,
-                 summary=r.summary, output_href=r.output_href, started_at=r.started_at, completed_at=r.completed_at)
+        AgentRun(
+            id=r.id,
+            agent=r.agent,
+            label=r.label,
+            status=r.status,
+            pr_id=r.requisition_id,
+            summary=r.summary,
+            output_href=r.output_href,
+            started_at=r.started_at,
+            completed_at=r.completed_at,
+        )
         for r in result.scalars().all()
     ]

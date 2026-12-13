@@ -9,7 +9,6 @@ production, and future AI evaluations.
 from dataclasses import dataclass
 from typing import Final
 
-
 SUPPLIER_SCORE_CONFIG: Final[dict] = {
     "version": "supplier-score.v1",
     "weights": {

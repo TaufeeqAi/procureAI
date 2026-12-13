@@ -18,10 +18,10 @@ from app.calculations.supplier_score import (
     SupplierScoreInput,
     compute_supplier_score,
     score_commercial,
+    score_delivery,
     score_from_benchmark,
     score_from_relative_price,
     score_quality,
-    score_delivery,
 )
 from app.calculations.what_if import WhatIfSupplierInput as CalculationWhatIfSupplierInput
 from app.calculations.what_if import WhatIfWeights as CalculationWhatIfWeights
@@ -89,10 +89,10 @@ async def _historical_prices(db: AsyncSession, material_name: str) -> list[float
 async def build_procurement_truth(db: AsyncSession, pr_number: str) -> ProcurementTruth:
     pr = await _load_pr(db, pr_number)
     quotes = (
-        await db.execute(
-            select(Quote).where(Quote.requisition_id == pr.id).options(selectinload(Quote.supplier))
-        )
-    ).scalars().all()
+        (await db.execute(select(Quote).where(Quote.requisition_id == pr.id).options(selectinload(Quote.supplier))))
+        .scalars()
+        .all()
+    )
 
     historical_prices = await _historical_prices(db, pr.material_name)
     benchmark_calc = compute_price_benchmark(historical_prices)
@@ -114,10 +114,14 @@ async def build_procurement_truth(db: AsyncSession, pr_number: str) -> Procureme
                 received_at=quote.received_at,
                 required_date=pr.required_date,
                 lead_time_days=quote.lead_time_days,
-                supplier_risk_level=supplier.risk_level.value if hasattr(supplier.risk_level, "value") else supplier.risk_level,
+                supplier_risk_level=supplier.risk_level.value
+                if hasattr(supplier.risk_level, "value")
+                else supplier.risk_level,
                 on_time_delivery_rate=supplier.on_time_delivery_rate,
                 quality_acceptance_rate=supplier.quality_acceptance_rate,
-                quote_valid=quote.validation_status.value == "VALID" if hasattr(quote.validation_status, "value") else quote.validation_status == "VALID",
+                quote_valid=quote.validation_status.value == "VALID"
+                if hasattr(quote.validation_status, "value")
+                else quote.validation_status == "VALID",
             )
             score = compute_supplier_score(
                 SupplierScoreInput(
@@ -164,11 +168,14 @@ async def build_procurement_truth(db: AsyncSession, pr_number: str) -> Procureme
         confidence, band, state = _confidence(winner.historical_sample_size, margin)
         rationale = [
             f"Deterministic score {winner.overall_score:.1f} using {SUPPLIER_SCORE_CONFIG['version']}.",
-            f"Price score {winner.price_score:.1f}, quality {winner.quality_score:.1f}, delivery {winner.delivery_score:.1f}, commercial {winner.commercial_score:.1f}.",
+            f"Price score {winner.price_score:.1f}, quality {winner.quality_score:.1f}, "
+            f"delivery {winner.delivery_score:.1f}, commercial {winner.commercial_score:.1f}.",
         ]
         if winner.price_variance_percent is not None:
             direction = "below" if winner.price_variance_percent < 0 else "above"
-            rationale.append(f"Quote is {abs(winner.price_variance_percent):.1f}% {direction} the historical benchmark.")
+            rationale.append(
+                f"Quote is {abs(winner.price_variance_percent):.1f}% {direction} the historical benchmark."
+            )
         if winner.risk_assessment is not None and winner.risk_assessment.delivery_slack_days <= 3:
             rationale.append(f"Delivery buffer is only {winner.risk_assessment.delivery_slack_days} day(s).")
         recommendation = DeterministicRecommendation(
@@ -211,7 +218,9 @@ async def build_supplier_score(
     benchmark = float(median(history_prices)) if history_prices else supplier.average_unit_price_amount
     price_score = score_from_benchmark(supplier.average_unit_price_amount or benchmark or 0.01, benchmark)
     if comparison_prices:
-        price_score = score_from_relative_price(supplier.average_unit_price_amount or max(comparison_prices), min(comparison_prices))
+        price_score = score_from_relative_price(
+            supplier.average_unit_price_amount or max(comparison_prices), min(comparison_prices)
+        )
     score = compute_supplier_score(
         SupplierScoreInput(
             price_score=price_score,
@@ -240,8 +249,10 @@ async def build_what_if(
 ) -> WhatIfResponse:
     pr = await _load_pr(db, pr_number)
     quotes = (
-        await db.execute(select(Quote).where(Quote.requisition_id == pr.id).options(selectinload(Quote.supplier)))
-    ).scalars().all()
+        (await db.execute(select(Quote).where(Quote.requisition_id == pr.id).options(selectinload(Quote.supplier))))
+        .scalars()
+        .all()
+    )
     if not quotes:
         return WhatIfResponse(
             pr_id=pr.id,
@@ -256,7 +267,8 @@ async def build_what_if(
                     "risk": weights.normalized().risk,
                 },
             ),
-            results=[], generated_at=datetime.now(UTC),
+            results=[],
+            generated_at=datetime.now(UTC),
         )
 
     baseline_date = min((quote.received_at.date() for quote in quotes), default=datetime.now(UTC).date())
@@ -271,8 +283,12 @@ async def build_what_if(
             lead_time_days=q.lead_time_days,
             on_time_delivery_rate=q.supplier.on_time_delivery_rate,
             quality_acceptance_rate=q.supplier.quality_acceptance_rate,
-            supplier_risk_score={"LOW": 100.0, "MEDIUM": 65.0, "HIGH": 30.0}[q.supplier.risk_level.value if hasattr(q.supplier.risk_level, "value") else q.supplier.risk_level],
-            supplier_risk_level=q.supplier.risk_level.value if hasattr(q.supplier.risk_level, "value") else q.supplier.risk_level,
+            supplier_risk_score={"LOW": 100.0, "MEDIUM": 65.0, "HIGH": 30.0}[
+                q.supplier.risk_level.value if hasattr(q.supplier.risk_level, "value") else q.supplier.risk_level
+            ],
+            supplier_risk_level=q.supplier.risk_level.value
+            if hasattr(q.supplier.risk_level, "value")
+            else q.supplier.risk_level,
         )
         for q in quotes
     ]

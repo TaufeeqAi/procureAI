@@ -4,9 +4,9 @@ Database retrieval belongs in the service layer. These functions accept
 simple values so benchmark behaviour can be tested independently from SQL.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import median
-from typing import Sequence
 
 
 @dataclass(frozen=True, slots=True)

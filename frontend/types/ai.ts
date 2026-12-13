@@ -1,7 +1,5 @@
 import type {
-  AIConfidence,
   ConfidenceBand,
-  EvidenceItem,
   EvidenceReference,
   ISODateTime,
   Money,
@@ -9,7 +7,6 @@ import type {
   Severity,
 } from "./common";
 import type { WhatIfWeights } from "./intelligence";
-import type { SupplierScoreBreakdown } from "./supplier";
 
 /**
  * The six-agent AI workforce. Keep this list in sync with
