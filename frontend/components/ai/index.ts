@@ -4,7 +4,6 @@ export * from "@/components/ai/AIReasonCard";
 export * from "@/components/ai/AIRiskList";
 export * from "@/components/ai/AIEvidencePanel";
 export * from "@/components/ai/WhatIfPanel";
-export * from "@/components/ai/NegotiationCopilotPanel";
 export * from "@/components/ai/AIActivityList";
 export * from "@/components/ai/AIActivityTimeline";
 export * from "@/components/ai/AIProcessingOverlay";

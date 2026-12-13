@@ -12,6 +12,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\""
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.27.0",
     "clsx": "^2.1.1",
     "geist": "^1.5.1",
     "lucide-react": "^0.545.0",

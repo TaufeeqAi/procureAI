@@ -19,8 +19,7 @@ export interface AIActionButtonProps extends Omit<ButtonProps, "onClick" | "chil
 
 /**
  * Generalizes the idle → pending → success state machine that was once
- * hand-rolled separately inside ApprovalConfirm and
- * NegotiationCopilotPanel. Every simple (non-multi-stage) AI trigger —
+ * hand-rolled separately in several components. Every simple (non-multi-stage) AI trigger —
  * "Refresh ranking," "Reload fields" — should use this instead of a
  * bespoke useState trio, so the loading/success/error affordance stays
  * visually identical everywhere it appears.

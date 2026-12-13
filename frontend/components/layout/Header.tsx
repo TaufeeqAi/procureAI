@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Bell, Menu, Search } from "lucide-react";
-import { currentUser } from "@/lib/mock";
 import { BRAND_NAME } from "@/lib/constants/brand";
+import { DEMO_USER } from "@/lib/constants/demo-user";
 import { routes } from "@/lib/constants/routes";
 import { ProcurementAIChat } from "@/components/ai/ProcurementAIChat";
 
@@ -63,8 +63,13 @@ export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
             Ask AI
           </button>
 
-          <Link href={routes.settings()} className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-bold text-ink-inverse">
-            {initials(currentUser.name)}
+          <Link
+            href={routes.settings()}
+            aria-label={`${DEMO_USER.name} · Settings`}
+            title={DEMO_USER.name}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-bold text-ink-inverse"
+          >
+            {initials(DEMO_USER.name)}
           </Link>
         </div>
       </header>

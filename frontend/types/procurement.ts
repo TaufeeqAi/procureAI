@@ -84,7 +84,7 @@ export interface ProcurementTask {
 }
 
 export interface ProcurementDashboardSummary {
-  openPRs: number;
+  openPrs: number;
   recommendationsReady: number;
   pendingApprovals: number;
   exceptions: number;
@@ -96,6 +96,18 @@ export interface ProcurementAiOpportunities {
   priceAnomalies: number;
   deliveryRisks: number;
   qualityRisks: number;
+}
+
+/** A quote priced more than 3% above the supplier's own average (GET /negotiation-opportunities). */
+export interface NegotiationOpportunity {
+  prNumber: string;
+  materialName: string;
+  supplierId: string;
+  supplierName: string;
+  quoteReference: string;
+  quotedUnitPrice: Money;
+  averageUnitPrice: Money;
+  variancePercent: number;
 }
 
 export interface AIStandingBrief {

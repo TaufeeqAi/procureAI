@@ -3,9 +3,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { RFQTable } from "@/components/rfq/RFQTable";
 import { SupplierInbox } from "@/components/rfq/SupplierInbox";
 import { EmptyState } from "@/components/shared/states";
-import { getThreadsFor, listRFQs } from "@/lib/api/queries";
-import { heroNegotiationDraft } from "@/lib/mock/ai-recommendations";
-import { NegotiationCopilotPanel } from "@/components/ai/NegotiationCopilotPanel";
+import { NegotiationOpportunityList } from "@/components/rfq/NegotiationOpportunityList";
+import { getThreadsFor, listNegotiationOpportunities, listRFQs } from "@/lib/api/queries";
 import { routes } from "@/lib/constants/routes";
 
 export const metadata = { title: "Sourcing" };
@@ -23,6 +22,7 @@ export default async function RFQsPage({ searchParams }: { searchParams: Promise
   const communicationPRNumbers = [...new Set(rfqs.map((rfq) => rfq.prNumber))];
   const threadGroups = await Promise.all(communicationPRNumbers.map((prNumber) => getThreadsFor(prNumber)));
   const threads = threadGroups.flat();
+  const opportunities = view === "negotiations" ? await listNegotiationOpportunities() : [];
 
   // Same supplier can respond to multiple RFQs (e.g. XYZ on RFQ-00481 and
   // RFQ-00477) — give the inbox a human-readable RFQ label per thread so
@@ -56,13 +56,8 @@ export default async function RFQsPage({ searchParams }: { searchParams: Promise
         </div>
       )}
       {view === "inbox" && <SupplierInbox threads={threads} rfqLabelByThreadId={rfqLabelByThreadId} />}
-      {view === "negotiations" && (
-        <div className="max-w-lg rounded-lg border border-border bg-surface px-5 py-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-secondary">PR-2026-00983 · ABC Precision</p>
-          <NegotiationCopilotPanel draft={heroNegotiationDraft} />
-        </div>
-      )}
-      {rfqs.length === 0 && <EmptyState title="No active RFQs" />}
+      {view === "negotiations" && <NegotiationOpportunityList opportunities={opportunities} />}
+      {view === "list" && rfqs.length === 0 && <EmptyState title="No active RFQs" />}
     </div>
   );
 }

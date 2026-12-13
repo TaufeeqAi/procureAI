@@ -3,10 +3,12 @@
 import { useEffect } from "react";
 import { ErrorState } from "@/components/shared/states";
 import { BRAND_NAME } from "@/lib/constants/brand";
+import { reportError } from "@/lib/monitoring";
 
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(`${BRAND_NAME} UI error`, error);
+    reportError(error);
   }, [error]);
 
   return (

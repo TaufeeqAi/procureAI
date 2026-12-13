@@ -1,8 +1,7 @@
 import { apiGet, isApiNotFound } from "@/lib/api/client";
-import { currentUser } from "@/lib/mock";
-import { heroNegotiationDraft } from "@/lib/mock/ai-recommendations";
 import type {
   NavCounts,
+  NegotiationOpportunity,
   PRDetailData,
   ApprovalRecord,
   PRTimelineData,
@@ -15,7 +14,7 @@ import type { RFQ, SupplierResponseThread } from "@/types/rfq";
 import type { Quote, QuoteComparisonData } from "@/types/quote";
 import type { POListItem, PurchaseOrder } from "@/types/order";
 import type { Delivery } from "@/types/delivery";
-import type { AgentRun, NegotiationDraft, ProcurementRecommendation } from "@/types/ai";
+import type { AgentRun, ProcurementRecommendation } from "@/types/ai";
 import type { ProcurementTruth, WhatIfResponse } from "@/types/intelligence";
 import type { NotificationEvent } from "@/types/common";
 
@@ -231,9 +230,8 @@ export async function getWhatIfFor(
   }
 }
 
-export async function getNegotiationDraftFor(prNumber: string): Promise<NegotiationDraft | undefined> {
-  if (prNumber !== "PR-2026-00983") return undefined;
-  return heroNegotiationDraft;
+export async function listNegotiationOpportunities(): Promise<NegotiationOpportunity[]> {
+  return apiGet<NegotiationOpportunity[]>("/negotiation-opportunities");
 }
 
 export async function getAgentRunsFor(prNumber: string): Promise<AgentRun[]> {
@@ -326,5 +324,3 @@ export async function search(query: string): Promise<SearchResults> {
   if (!trimmed) return { requisitions: [], suppliers: [], purchaseOrders: [], quotes: [] };
   return apiGet<SearchResults>(withQuery("/search", { q: trimmed }));
 }
-
-export { currentUser };

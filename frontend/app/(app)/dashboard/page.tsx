@@ -2,6 +2,7 @@ import { Sparkles } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
 import { KPITile, DecisionQueueCard, PipelineWidget, ActivityFeed, AIOpportunityRow } from "@/components/procurement/dashboard-widgets";
 import { AIStandingBriefCard } from "@/components/ai/AIStandingBriefCard";
+import { Greeting } from "@/components/procurement/Greeting";
 import { getDashboardData, getProcurementPipeline } from "@/lib/api/queries";
 import { formatDate, formatMoneyCompact } from "@/lib/utils/format";
 import { routes } from "@/lib/constants/routes";
@@ -12,14 +13,9 @@ export default async function DashboardPage() {
   const [data, pipeline] = await Promise.all([getDashboardData(), getProcurementPipeline()]);
   const today = new Date().toISOString();
 
-  // The backend is returning "openPrs" (camelCase with capital P), not "open_prs" or "openPRs"
-  const summary = data.summary as any;
-  const openPRs = summary.openPrs ?? summary.open_prs ?? summary.openPRs ?? 0;
-  const recommendationsReady = summary.recommendationsReady ?? summary.recommendations_ready ?? 0;
-  const pendingApprovals = summary.pendingApprovals ?? summary.pending_approvals ?? 0;
-
-  const opportunities = data.aiOpportunities as any;
-  const estimatedSavings = opportunities.estimatedSavings ?? opportunities.estimated_savings;
+  const { openPrs, recommendationsReady, pendingApprovals } = data.summary;
+  const opportunities = data.aiOpportunities;
+  const estimatedSavings = opportunities.estimatedSavings;
 
   return (
     <div>
@@ -33,7 +29,9 @@ export default async function DashboardPage() {
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">Good morning, Procurement Team</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
+            <Greeting name="Procurement Team" />
+          </h1>
           <p className="mt-1 text-sm text-ink-secondary">
             {pendingApprovals + data.decisionQueue.length > 0
               ? `${data.decisionQueue.length + pendingApprovals} procurement decisions require your attention today`
@@ -52,9 +50,9 @@ export default async function DashboardPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KPITile 
-          value={String(openPRs)} 
+          value={String(openPrs)} 
           label="Open PRs" 
-          description={`${openPRs} currently open`} 
+          description={`${openPrs} currently open`} 
           accent="neutral" 
         />
         <KPITile 
@@ -108,10 +106,10 @@ export default async function DashboardPage() {
           <div className="rounded-lg border border-border bg-surface px-5 py-4">
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-secondary">AI opportunities</h2>
             <div className="space-y-0.5">
-              <AIOpportunityRow label="Negotiations suggested" count={opportunities.negotiationCount ?? opportunities.negotiation_count} href="/rfqs?view=negotiations" />
-              <AIOpportunityRow label="Price anomalies" count={opportunities.priceAnomalies ?? opportunities.price_anomalies} href="/quotes?view=comparisons" />
-              <AIOpportunityRow label="Delivery risks" count={opportunities.deliveryRisks ?? opportunities.delivery_risks} href="/deliveries" />
-              <AIOpportunityRow label="Quality risks" count={opportunities.qualityRisks ?? opportunities.quality_risks} href="/suppliers" />
+              <AIOpportunityRow label="Negotiations suggested" count={opportunities.negotiationCount} href="/rfqs?view=negotiations" />
+              <AIOpportunityRow label="Price anomalies" count={opportunities.priceAnomalies} href="/quotes?view=comparisons" />
+              <AIOpportunityRow label="Delivery risks" count={opportunities.deliveryRisks} href="/deliveries" />
+              <AIOpportunityRow label="Quality risks" count={opportunities.qualityRisks} href="/suppliers" />
             </div>
           </div>
 
