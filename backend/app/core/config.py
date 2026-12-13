@@ -1,6 +1,18 @@
 from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _rename_query_params(url: str, renames: dict[str, str], drop: frozenset[str] = frozenset()) -> str:
+    parts = urlsplit(url)
+    query = [
+        (renames.get(key, key), value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key not in drop
+    ]
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 class Settings(BaseSettings):
@@ -45,7 +57,7 @@ class Settings(BaseSettings):
     
     # Primary LLM (Gemini)
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-1.5-pro"
+    gemini_model: str = "gemini-flash-latest"
     
     # Fallback LLM (Groq)
     groq_api_key: str | None = None
@@ -61,6 +73,19 @@ class Settings(BaseSettings):
     # AI streaming configuration
     ai_ux_stream_heartbeat_seconds: float = 15.0
 
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """Accept a hosted provider's URL exactly as pasted. Neon, Render and
+        Supabase hand out `postgresql://...?sslmode=require&channel_binding=require`,
+        but asyncpg needs the `+asyncpg` driver prefix, spells the SSL option
+        `ssl`, and rejects `sslmode`/`channel_binding` as unknown arguments."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                value = "postgresql+asyncpg://" + value.removeprefix(prefix)
+                break
+        return _rename_query_params(value, {"sslmode": "ssl"}, drop=frozenset({"channel_binding"}))
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins_raw.split(",") if origin.strip()]
@@ -69,8 +94,10 @@ class Settings(BaseSettings):
     def sync_database_url(self) -> str:
         """Alembic's migration runner uses a sync driver (psycopg) on the
         same database — see alembic/env.py. Derived here, once, so the two
-        URLs can never silently point at different databases."""
-        return self.database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://")
+        URLs can never silently point at different databases. psycopg
+        (libpq) spells the SSL option `sslmode` and rejects asyncpg's `ssl`."""
+        url = self.database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://")
+        return _rename_query_params(url, {"ssl": "sslmode"})
 
 
 @lru_cache
