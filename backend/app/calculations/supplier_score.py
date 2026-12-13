@@ -10,7 +10,9 @@ from dataclasses import dataclass
 from typing import Final
 
 SUPPLIER_SCORE_CONFIG: Final[dict] = {
-    "version": "supplier-score.v1",
+    # v2: a supplier with no purchase history scores a neutral 50 on
+    # quality and delivery instead of 0, so a new supplier can still rank.
+    "version": "supplier-score.v2",
     "weights": {
         "price": 0.30,
         "quality": 0.25,
@@ -67,12 +69,20 @@ def score_from_benchmark(unit_price: float, benchmark: float | None) -> float:
     return round(_clamp((benchmark / unit_price) * 100.0), 4)
 
 
+# A supplier with no history yet is neither good nor bad on this measure.
+NO_HISTORY_SCORE: Final[float] = 50.0
+
+
 def score_quality(quality_acceptance_rate: float | None) -> float:
-    return round(_clamp((quality_acceptance_rate or 0.0) * 100.0), 4)
+    if quality_acceptance_rate is None:
+        return NO_HISTORY_SCORE
+    return round(_clamp(quality_acceptance_rate * 100.0), 4)
 
 
 def score_delivery(on_time_delivery_rate: float | None) -> float:
-    return round(_clamp((on_time_delivery_rate or 0.0) * 100.0), 4)
+    if on_time_delivery_rate is None:
+        return NO_HISTORY_SCORE
+    return round(_clamp(on_time_delivery_rate * 100.0), 4)
 
 
 def score_commercial(payment_terms_days: int | None, target_payment_days: int) -> float:

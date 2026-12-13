@@ -41,9 +41,14 @@ export default async function QuotesTabPage({
         title="Quotes"
         actions={
           comparison && (
-            <ButtonLink href={routes.requisitionDecision(prNumber)} size="sm">
-              Open decision
-            </ButtonLink>
+            <>
+              <ButtonLink href={routes.requisitionComparison(prNumber)} size="sm" variant="secondary">
+                Comparison sheet
+              </ButtonLink>
+              <ButtonLink href={routes.requisitionDecision(prNumber)} size="sm">
+                Open decision
+              </ButtonLink>
+            </>
           )
         }
       />

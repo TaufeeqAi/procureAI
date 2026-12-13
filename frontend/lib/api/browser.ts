@@ -87,3 +87,25 @@ export async function browserUpload<T>(path: string, form: FormData): Promise<T>
   }
   return payload as T;
 }
+
+/** Download a file the API makes (an Excel export, say) with the visitor's
+ *  credentials, and save it under `filename`. */
+export async function browserDownload(path: string, filename: string): Promise<void> {
+  const response = await authorizedFetch(`${BROWSER_API_BASE_URL}${path}`, { cache: "no-store" });
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    throw new BrowserApiError(
+      apiErrorMessage(payload, `Download failed with HTTP ${response.status}`),
+      response.status,
+      apiErrorCode(payload),
+    );
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

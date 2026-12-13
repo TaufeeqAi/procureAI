@@ -11,7 +11,7 @@ import type {
 } from "@/types/procurement";
 import type { Supplier, SupplierDetailData, SupplierShortlistCandidate } from "@/types/supplier";
 import type { RFQ, SupplierResponseThread } from "@/types/rfq";
-import type { Quote, QuoteComparisonData } from "@/types/quote";
+import type { ComparisonSheet, Quote, QuoteComparisonData } from "@/types/quote";
 import type { POListItem, PurchaseOrder } from "@/types/order";
 import type { Delivery } from "@/types/delivery";
 import type { AgentRun, ProcurementRecommendation } from "@/types/ai";
@@ -196,6 +196,15 @@ export async function getQuoteComparisonFor(prNumber: string): Promise<QuoteComp
 }
 
 // NEW: Helper to extract just the Quote objects for a specific PR
+export async function getComparisonSheet(prNumber: string): Promise<ComparisonSheet | undefined> {
+  try {
+    return await apiGet<ComparisonSheet>(`/requisitions/${encodePathSegment(prNumber)}/comparison-sheet`);
+  } catch (error) {
+    if (isApiNotFound(error)) return undefined;
+    throw error;
+  }
+}
+
 export async function getQuotesForPR(prNumber: string): Promise<Quote[]> {
   const comparison = await getQuoteComparisonFor(prNumber);
   if (!comparison) return [];

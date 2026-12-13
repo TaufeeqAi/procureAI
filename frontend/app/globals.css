@@ -123,3 +123,36 @@ body {
   background-color: var(--color-border-strong);
   border-radius: 8px;
 }
+
+/* Printing (the comparison sheet's "Save as PDF"): dark ink on white
+   paper, whatever the screen theme. */
+@media print {
+  :root {
+    --color-canvas: #ffffff;
+    --color-sidebar: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-raised: #f3f4f6;
+    --color-border: #d1d5db;
+    --color-border-strong: #9ca3af;
+    --color-ink-primary: #111827;
+    --color-ink-secondary: #374151;
+    --color-ink-tertiary: #6b7280;
+    --color-brand: #92400e;
+    --color-brand-subtle: #fef3c7;
+    --color-success: #166534;
+    --color-success-subtle: #dcfce7;
+    --color-warning: #92400e;
+    --color-warning-subtle: #fef3c7;
+    --color-danger: #9f1239;
+    --color-danger-subtle: #ffe4e6;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+}

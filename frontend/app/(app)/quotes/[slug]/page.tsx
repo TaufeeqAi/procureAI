@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { QuoteExtraction } from "@/components/quotes/QuoteExtraction";
+import { QuoteReviewPanel } from "@/components/quotes/QuoteReviewPanel";
+import { getCurrentOrganization } from "@/lib/api/organizations";
 import { getQuoteDetail } from "@/lib/api/queries";
 import { routes } from "@/lib/constants/routes";
 
@@ -11,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function QuoteDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const quote = await getQuoteDetail(slug);
+  const [quote, organization] = await Promise.all([getQuoteDetail(slug), getCurrentOrganization()]);
   if (!quote) notFound();
 
   return (
@@ -20,8 +22,9 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ sl
         breadcrumbs={[{ label: "Quotes", href: routes.quotes() }, { label: slug }]}
         title={`${quote.supplierName} — ${slug}`}
       />
-      <div className="max-w-xl">
+      <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
         <QuoteExtraction quote={quote} />
+        <QuoteReviewPanel quote={quote} canReview={organization.permissions.includes("source")} />
       </div>
     </div>
   );

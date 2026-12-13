@@ -21,7 +21,7 @@ export function PRWorkspaceTabs({ prNumber }: PRWorkspaceTabsProps) {
   const tabs = prWorkspaceTabs(prNumber);
 
   return (
-    <nav aria-label="PR workspace sections" className="thin-scrollbar mb-6 overflow-x-auto border-b border-border">
+    <nav aria-label="PR workspace sections" className="thin-scrollbar mb-6 overflow-x-auto border-b border-border print:hidden">
       <ul className="flex min-w-max gap-1">
         {tabs.map((tab) => {
           const active = pathname === tab.href;

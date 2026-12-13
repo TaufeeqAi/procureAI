@@ -16,8 +16,9 @@ export function QuoteComparisonTable({ rows }: { rows: QuoteComparisonRow[] }) {
     { label: "Freight", render: (r) => formatMoney(r.quote.freight) },
     { label: "Lead time", render: (r) => `${r.quote.leadTimeDays} days` },
     { label: "Payment", render: (r) => `${r.quote.paymentTermsDays} days` },
-    { label: "Quality", render: (r) => `${(r.qualityAcceptanceRate * 100).toFixed(1)}%` },
-    { label: "OTD", render: (r) => `${(r.onTimeDeliveryRate * 100).toFixed(0)}%` },
+    // A supplier with no past orders has no rates to show, not 0%.
+    { label: "Quality", render: (r) => (r.hasHistory === false ? "No history" : `${(r.qualityAcceptanceRate * 100).toFixed(1)}%`) },
+    { label: "OTD", render: (r) => (r.hasHistory === false ? "No history" : `${(r.onTimeDeliveryRate * 100).toFixed(0)}%`) },
     { label: "Risk", render: (r) => <RiskBadge level={r.riskLevel} /> },
   ];
 

@@ -89,11 +89,15 @@ export function SupplierCard({ rank, candidate, evidenceViewed, onViewEvidence, 
           </div>
           <div className="space-y-1">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Quality</p>
-            <p className="text-lg font-semibold tabular-nums text-ink-primary">{(quality * 100).toFixed(1)}%</p>
+            <p className="text-lg font-semibold tabular-nums text-ink-primary">
+              {supplier.performance ? `${(quality * 100).toFixed(1)}%` : "No history"}
+            </p>
           </div>
           <div className="space-y-1">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Delivery</p>
-            <p className="text-lg font-semibold tabular-nums text-ink-primary">{(delivery * 100).toFixed(0)}% OTD</p>
+            <p className="text-lg font-semibold tabular-nums text-ink-primary">
+              {supplier.performance ? `${(delivery * 100).toFixed(0)}% OTD` : "No history"}
+            </p>
           </div>
           <div className="space-y-1">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Risk</p>

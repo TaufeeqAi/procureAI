@@ -66,4 +66,4 @@ async def test_intelligence_endpoint_returns_deterministic_shape(client: AsyncCl
     assert response.status_code == 200
     body = response.json()
     assert body["recommendation"]["supplierId"] == "sup-test"
-    assert body["suppliers"][0]["scoreConfigVersion"] == "supplier-score.v1"
+    assert body["suppliers"][0]["scoreConfigVersion"] == "supplier-score.v2"

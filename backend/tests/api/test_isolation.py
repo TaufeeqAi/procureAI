@@ -36,6 +36,8 @@ RECORD_PATHS = [
     f"/api/v1/requisitions/{PR}/agent-runs",
     f"/api/v1/requisitions/{PR}/intelligence",
     f"/api/v1/requisitions/{PR}/what-if",
+    f"/api/v1/requisitions/{PR}/comparison-sheet",
+    f"/api/v1/requisitions/{PR}/comparison-sheet.xlsx",
     f"/api/v1/requisitions/{PR_WITH_PO}",
     f"/api/v1/suppliers/{SUPPLIER}",
     f"/api/v1/rfqs/{RFQ}",

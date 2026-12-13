@@ -15,6 +15,7 @@ export const routes = {
   requisitionSourcing: (prNumber: string) => `/requisitions/${prNumber}/sourcing`,
   requisitionCommunication: (prNumber: string) => `/requisitions/${prNumber}/communication`,
   requisitionQuotes: (prNumber: string) => `/requisitions/${prNumber}/quotes`,
+  requisitionComparison: (prNumber: string) => `/requisitions/${prNumber}/comparison`,
   requisitionDecision: (prNumber: string) => `/requisitions/${prNumber}/decision`,
   requisitionApproval: (prNumber: string) => `/requisitions/${prNumber}/approval`,
   requisitionTimeline: (prNumber: string) => `/requisitions/${prNumber}/timeline`,
