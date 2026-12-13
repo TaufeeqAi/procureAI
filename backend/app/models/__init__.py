@@ -19,6 +19,12 @@ from app.models.approval import ProcurementApproval  # noqa: F401
 from app.models.communication import CommunicationMessage  # noqa: F401
 from app.models.delivery import Delivery, DeliveryException, DeliveryTimelineStep  # noqa: F401
 from app.models.notification import Notification  # noqa: F401
+from app.models.organization import (  # noqa: F401
+    AuditEvent,
+    Organization,
+    OrganizationInvitation,
+    OrganizationMembership,
+)
 from app.models.purchase_order import POLineItem, PurchaseOrder  # noqa: F401
 from app.models.quote import Quote  # noqa: F401
 from app.models.requisition import Requisition  # noqa: F401

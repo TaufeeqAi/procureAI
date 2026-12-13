@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 import app.core.rate_limit as rate_limit
 from app.core.exceptions import register_exception_handlers
 from app.core.rate_limit import AIRateLimiter, RateLimitedError, Rule, parse_rules
+from tests.conftest import OWNER
 
 
 def test_parse_rules():
@@ -78,7 +79,7 @@ async def test_dependency_answers_429_with_retry_after(monkeypatch):
 
 async def test_every_route_that_calls_a_model_is_limited(client: AsyncClient, monkeypatch):
     limiter = AIRateLimiter("1/minute", "")
-    limiter.check("7.7.7.7", now=time.monotonic())  # this client's allowance is spent
+    limiter.check(f"user:{OWNER.user_id}", now=time.monotonic())  # this person's allowance is spent
     monkeypatch.setattr(rate_limit, "_limiter", limiter)
     headers = {"X-Forwarded-For": "7.7.7.7"}
 
@@ -93,3 +94,38 @@ async def test_every_route_that_calls_a_model_is_limited(client: AsyncClient, mo
 
     # Reading past activity doesn't call a model.
     assert (await client.get("/api/v1/ai/activity", headers=headers)).status_code == 200
+
+
+async def test_signed_in_people_are_counted_on_their_own(client: AsyncClient, monkeypatch):
+    limiter = AIRateLimiter("1/minute", "")
+    limiter.check("ip:7.7.7.7", now=time.monotonic())  # someone else on the same network
+    monkeypatch.setattr(rate_limit, "_limiter", limiter)
+
+    response = await client.post("/api/v1/ai/chat", headers={"X-Forwarded-For": "7.7.7.7"}, json={"message": "m"})
+
+    assert response.status_code != 429
+
+
+async def test_demo_visitors_are_counted_per_network(client: AsyncClient, monkeypatch):
+    limiter = AIRateLimiter("1/minute", "")
+    limiter.check("ip:7.7.7.7", now=time.monotonic())
+    monkeypatch.setattr(rate_limit, "_limiter", limiter)
+    # A fresh demo session doesn't bring a fresh allowance.
+    token = (await client.post("/api/v1/auth/demo")).json()["token"]
+
+    response = await client.post(
+        "/api/v1/ai/chat",
+        headers={"X-Forwarded-For": "7.7.7.7", "Authorization": f"Bearer {token}"},
+        json={"message": "m"},
+    )
+
+    assert response.status_code == 429
+
+
+async def test_starting_demo_sessions_is_limited_per_network(client: AsyncClient, monkeypatch):
+    monkeypatch.setattr(rate_limit, "_demo_limiter", AIRateLimiter("2/hour", ""))
+    headers = {"X-Forwarded-For": "6.6.6.6"}
+
+    statuses = [(await client.post("/api/v1/auth/demo", headers=headers)).status_code for _ in range(3)]
+
+    assert statuses == [200, 200, 429]

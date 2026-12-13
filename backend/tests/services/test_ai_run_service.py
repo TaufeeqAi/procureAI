@@ -110,6 +110,7 @@ async def test_activity_feed_lists_live_runs_only(client: AsyncClient, db_sessio
     assert item["agent"] == "risk_agent"
     assert item["status"] == "complete"
     assert item["model"] == "gemini-test"
+    assert item["triggered_by_name"] is None  # started outside a signed-in request
 
 
 async def test_decision_serves_the_live_ai_recommendation_while_it_matches_the_engine(

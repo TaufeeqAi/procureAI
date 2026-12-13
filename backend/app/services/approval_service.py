@@ -17,11 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.calculations.pricing import compute_landed_cost
 from app.core.exceptions import AppError, ConflictError, NotFoundError, PolicyViolationError
 from app.models.approval import ProcurementApproval
+from app.models.organization import OrganizationMembership
 from app.models.quote import Quote, QuoteValidationStatus
 from app.models.requisition import PRStatus, Requisition
 from app.models.supplier import Supplier
+from app.models.user import User
 from app.schemas.approval import ApprovalRecord
 from app.schemas.common import Money
+from app.services.audit_service import record_audit
 from app.services.intelligence_service import build_procurement_truth
 
 APPROVABLE_STATES = frozenset({PRStatus.ANALYSIS_READY, PRStatus.AWAITING_APPROVAL})
@@ -38,6 +41,7 @@ def _status_value(status: PRStatus | str) -> str:
 
 async def _to_record(db: AsyncSession, approval: ProcurementApproval, requisition: Requisition) -> ApprovalRecord:
     supplier = await db.get(Supplier, approval.supplier_id)
+    approver = await db.get(User, approval.approved_by_id) if approval.approved_by_id else None
     total = (
         Money(currency=approval.total_value_currency or "INR", amount=approval.total_value_amount)
         if approval.total_value_amount is not None
@@ -53,6 +57,7 @@ async def _to_record(db: AsyncSession, approval: ProcurementApproval, requisitio
         note=approval.note,
         total_value=total,
         approved_by_id=approval.approved_by_id,
+        approved_by_name=approver.name if approver else None,
         approved_at=approval.approved_at,
         requisition_status=_status_value(requisition.status),
     )
@@ -90,6 +95,27 @@ async def get_approval(db: AsyncSession, pr_number: str) -> ApprovalRecord | Non
     return await _to_record(db, approval, requisition) if approval else None
 
 
+def _check_approval_limit(approver: OrganizationMembership, total: Money) -> None:
+    """An approver may approve up to their limit, in the limit's currency.
+    No limit means any amount."""
+    limit = approver.approval_limit_amount
+    if limit is None:
+        return
+    currency = approver.approval_limit_currency or "INR"
+    if total.currency != currency:
+        raise PolicyViolationError(
+            f"Your approval limit is in {currency} and this purchase is in {total.currency}. "
+            "Ask an admin to approve it.",
+            code="approval_limit_currency",
+        )
+    if total.amount > limit:
+        raise PolicyViolationError(
+            f"This purchase ({total.currency} {total.amount:,.2f}) is above your approval limit "
+            f"({currency} {limit:,.2f}). Ask someone with a higher limit to approve it.",
+            code="approval_limit_exceeded",
+        )
+
+
 async def approve_requisition(
     db: AsyncSession,
     pr_number: str,
@@ -97,8 +123,9 @@ async def approve_requisition(
     supplier_id: str,
     note: str,
     idempotency_key: str,
+    approver: OrganizationMembership,
 ) -> tuple[ApprovalRecord, bool]:
-    """Approve `supplier_id` for the requisition.
+    """Approve `supplier_id` for the requisition, as `approver`.
 
     Returns `(record, replayed)`: `replayed` is True when the same
     idempotency key was already processed and the original record is
@@ -142,6 +169,7 @@ async def approve_requisition(
     landed = compute_landed_cost(
         quote.quantity, quote.unit_price_amount, quote.freight_amount, quote.tax_rate_percent, quote.unit_price_currency
     )
+    _check_approval_limit(approver, landed.total)
     recommended = truth.recommendation.supplier_id if truth.recommendation else None
 
     approval = ProcurementApproval(
@@ -153,10 +181,25 @@ async def approve_requisition(
         total_value_amount=landed.total.amount,
         total_value_currency=landed.total.currency,
         idempotency_key=idempotency_key,
+        approved_by_id=approver.user_id,
         approved_at=datetime.now(UTC),
     )
     db.add(approval)
     requisition.status = PRStatus.APPROVED
+    await record_audit(
+        db,
+        organization_id=requisition.organization_id,
+        actor_user_id=approver.user_id,
+        action="requisition.approved",
+        entity_type="requisition",
+        entity_id=requisition.id,
+        details={
+            "pr_number": pr_number,
+            "supplier_id": supplier_id,
+            "total": {"currency": landed.total.currency, "amount": landed.total.amount},
+            "overrides_recommendation": approval.overrides_recommendation,
+        },
+    )
 
     try:
         await db.commit()

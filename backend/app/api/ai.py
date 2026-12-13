@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.errors import (
     AIConfigurationError,
@@ -16,8 +15,9 @@ from app.ai.errors import (
 )
 from app.ai.schemas import AIQuestionRequest, AIQuestionResponse, ProcurementAIRunOut
 from app.ai.service import ProcurementAIService
-from app.core.database import get_db
+from app.api.deps import DbSession, OrgContext, require
 from app.core.exceptions import AppError
+from app.core.permissions import Permission
 from app.core.rate_limit import limit_ai_requests
 from app.models.requisition import Requisition
 from app.services import ai_run_service
@@ -27,13 +27,11 @@ router = APIRouter(
     tags=["ai"],
 )
 
-DbSession = Annotated[
-    AsyncSession,
-    Depends(get_db),
-]
-
-# Every route that calls a language model; /ai/activity only reads the database.
-RATE_LIMITED = [Depends(limit_ai_requests)]
+# Every route that calls a language model; /ai/activity only reads the
+# database. The permission check comes first so the AI allowance is
+# counted per signed-in person (see app/core/rate_limit.py).
+RunsAI = Annotated[OrgContext, require(Permission.RUN_AI)]
+RATE_LIMITED = [require(Permission.RUN_AI), Depends(limit_ai_requests)]
 
 
 class StreamQuery(BaseModel):
@@ -65,11 +63,13 @@ def _sse(
 async def run_procurement_ai(
     pr_number: str,
     db: DbSession,
+    ctx: RunsAI,
 ):
     try:
         return await ProcurementAIService().run(
             db,
             pr_number,
+            triggered_by_id=ctx.user.id,
         )
     except (
         AIConfigurationError,
@@ -93,6 +93,7 @@ async def run_procurement_ai(
 async def stream_procurement_ai(
     pr_number: str,
     db: DbSession,
+    ctx: RunsAI,
     body: StreamQuery | None = None,
 ):
     service = ProcurementAIService()
@@ -124,6 +125,7 @@ async def stream_procurement_ai(
                     if body
                     else None
                 ),
+                triggered_by_id=ctx.user.id,
             ):
                 yield _sse(
                     payload["type"],

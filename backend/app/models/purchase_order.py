@@ -3,10 +3,11 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Date, DateTime, Enum, Float, ForeignKey, Integer, String
+from sqlalchemy import JSON, Date, DateTime, Enum, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.delivery import Delivery
@@ -27,11 +28,12 @@ class POStatus(enum.StrEnum):
     CLOSED = "CLOSED"
 
 
-class PurchaseOrder(Base):
+class PurchaseOrder(OrgScoped, Base):
     __tablename__ = "purchase_orders"
+    __table_args__ = (UniqueConstraint("organization_id", "po_number", name="uq_purchase_orders_org_po_number"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    po_number: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    po_number: Mapped[str] = mapped_column(String(30), index=True)
     requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), index=True)
     supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), index=True)
 
@@ -65,7 +67,7 @@ class PurchaseOrder(Base):
     )
 
 
-class POLineItem(Base):
+class POLineItem(OrgScoped, Base):
     __tablename__ = "po_line_items"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

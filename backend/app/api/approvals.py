@@ -2,8 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Response, status
 
-from app.api.deps import DbSession
+from app.api.deps import DbSession, OrgContext, require
 from app.core.exceptions import NotFoundError
+from app.core.permissions import Permission
 from app.schemas.approval import ApprovalRecord, ApprovalRequest
 from app.services import approval_service
 
@@ -25,6 +26,7 @@ async def get_approval(pr_number: str, db: DbSession) -> ApprovalRecord:
     status_code=status.HTTP_201_CREATED,
     responses={
         200: {"description": "Replay of an approval already recorded with the same idempotency key."},
+        403: {"description": "The caller's role can't approve, or the total is above their approval limit."},
         409: {"description": "Already approved, not in an approvable state, or idempotency key reused."},
         422: {"description": "The supplier has no quote on this requisition."},
     },
@@ -33,6 +35,7 @@ async def approve_requisition(
     pr_number: str,
     body: ApprovalRequest,
     db: DbSession,
+    ctx: Annotated[OrgContext, require(Permission.APPROVE)],
     response: Response,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=100)],
 ) -> ApprovalRecord:
@@ -47,6 +50,7 @@ async def approve_requisition(
         supplier_id=body.supplier_id,
         note=body.note,
         idempotency_key=idempotency_key,
+        approver=ctx.membership,
     )
     if replayed:
         response.status_code = status.HTTP_200_OK

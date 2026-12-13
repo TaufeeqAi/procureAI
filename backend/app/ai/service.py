@@ -23,6 +23,7 @@ from app.ai.runtime import checkpoint_context
 from app.ai.schemas import AIQuestionResponse, ProcurementAIRunOut
 from app.ai.validators import validate_agent_outputs
 from app.core.exceptions import NotFoundError
+from app.models.ai_recommendation import AIRun
 from app.models.quote import Quote
 from app.models.requisition import Requisition
 from app.models.supplier import Supplier
@@ -852,6 +853,23 @@ class ProcurementAIService:
                 f"{', '.join(sorted(missing))}."
             )
 
+        if thread_id:
+            # A thread holds a run's saved state. Only continue one that a
+            # run on this requisition, in this company, started (the query
+            # is filtered by company); anything else could read another
+            # company's conversation.
+            known_thread = await db.execute(
+                select(AIRun.id).where(
+                    AIRun.thread_id == thread_id,
+                    AIRun.requisition_id == requisition.id,
+                ).limit(1)
+            )
+            if known_thread.first() is None:
+                raise NotFoundError(
+                    f"No AI conversation '{thread_id}' on '{pr_number}'.",
+                    code="thread_not_found",
+                )
+
         run_id = (
             f"airun-{uuid4().hex}"
         )
@@ -966,13 +984,16 @@ class ProcurementAIService:
         pr_number: str,
         *,
         thread_id: str | None = None,
+        triggered_by_id: str | None = None,
     ) -> ProcurementAIRunOut:
         """Run the pipeline to completion and return the validated result.
 
         Consumes the same event stream the UI uses, so persistence, model
         attribution and output validation behave identically on both paths.
         """
-        async with aclosing(self.stream(db, pr_number, thread_id=thread_id)) as events:
+        async with aclosing(
+            self.stream(db, pr_number, thread_id=thread_id, triggered_by_id=triggered_by_id)
+        ) as events:
             async for item in events:
                 if item["type"] == "run.completed":
                     return ProcurementAIRunOut.model_validate(item["data"]["run"])
@@ -1005,6 +1026,7 @@ class ProcurementAIService:
         pr_number: str,
         *,
         thread_id: str | None = None,
+        triggered_by_id: str | None = None,
     ) -> AsyncIterator[dict]:
         (
             config,
@@ -1028,6 +1050,7 @@ class ProcurementAIService:
             thread_id=effective_thread_id,
             graph_version=config.ai.graph_version,
             prompt_version=config.ai.prompt_version,
+            triggered_by_id=triggered_by_id,
         )
         # Every activity event as streamed (started/complete/failed), which
         # is what the persisted per-agent audit rows are built from.

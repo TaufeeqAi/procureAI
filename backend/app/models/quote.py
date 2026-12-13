@@ -3,10 +3,11 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, String
+from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.requisition import Requisition
@@ -20,11 +21,12 @@ class QuoteValidationStatus(enum.StrEnum):
     INVALID = "INVALID"
 
 
-class Quote(Base):
+class Quote(OrgScoped, Base):
     __tablename__ = "quotes"
+    __table_args__ = (UniqueConstraint("organization_id", "quote_reference", name="uq_quotes_org_quote_reference"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    quote_reference: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    quote_reference: Mapped[str] = mapped_column(String(30), index=True)
     requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), index=True)
     supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id"), index=True)
 

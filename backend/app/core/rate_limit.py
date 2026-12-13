@@ -1,11 +1,14 @@
 """
-Rate limits for the endpoints that call a language model.
+Rate limits for the endpoints that call a language model, and for starting
+demo sessions.
 
-The public demo has no sign-in, so without a limit anyone could use up the
-free Gemini and Groq quota and leave the AI broken for everyone else. Two
-limits apply to every AI request:
+Anyone can start a demo session, so without a limit strangers could use up
+the free Gemini and Groq quota and leave the AI broken for everyone else.
+Two limits apply to every AI request:
 
-- per client IP, e.g. "5/minute;40/day";
+- per client, e.g. "5/minute;40/day". A signed-in person is counted on
+  their own; demo visitors are counted per IP, since a new demo session is
+  one click away;
 - across all clients, e.g. "300/day". This one also holds when someone
   rotates or fakes their IP, because the quota it protects is shared.
 
@@ -121,7 +124,7 @@ class AIRateLimiter:
             wait = self.per_client.retry_after(client, now)
             if wait is not None:
                 raise RateLimitedError(
-                    f"Too many AI requests from your network. Try again in {_describe(wait)}.",
+                    f"Too many AI requests. Try again in {_describe(wait)}.",
                     retry_after=wait,
                 )
             wait = self.overall.retry_after(self.GLOBAL_KEY, now)
@@ -158,7 +161,15 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def rate_limit_key(request: Request) -> str:
+    """Whom an AI request counts against: the signed-in person when the
+    request's company context set one (app/api/deps.py), else the IP."""
+    key = getattr(request.state, "rate_limit_key", None)
+    return key or f"ip:{client_ip(request)}"
+
+
 _limiter: AIRateLimiter | None = None
+_demo_limiter: AIRateLimiter | None = None
 
 
 def get_ai_rate_limiter() -> AIRateLimiter:
@@ -169,8 +180,28 @@ def get_ai_rate_limiter() -> AIRateLimiter:
     return _limiter
 
 
+def get_demo_session_limiter() -> AIRateLimiter:
+    global _demo_limiter
+    if _demo_limiter is None:
+        _demo_limiter = AIRateLimiter(get_settings().demo_session_rate_limit, "")
+    return _demo_limiter
+
+
 async def limit_ai_requests(request: Request) -> None:
-    """FastAPI dependency for every route that calls a language model."""
+    """FastAPI dependency for every route that calls a language model. List
+    it after the company context so a signed-in person is counted on their
+    own."""
     if not get_settings().ai_rate_limit_enabled:
         return
-    get_ai_rate_limiter().check(client_ip(request))
+    get_ai_rate_limiter().check(rate_limit_key(request))
+
+
+async def limit_demo_sessions(request: Request) -> None:
+    """FastAPI dependency for POST /auth/demo."""
+    if not get_settings().ai_rate_limit_enabled:
+        return
+    try:
+        get_demo_session_limiter().check(f"ip:{client_ip(request)}")
+    except RateLimitedError as exc:
+        exc.message = "Too many demo sessions started from your network. Try again later."
+        raise

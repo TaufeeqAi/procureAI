@@ -30,6 +30,29 @@ class NotFoundError(AppError):
     code = "not_found"
 
 
+class NotAuthenticatedError(AppError):
+    """No valid sign-in: the token is missing, expired or not ours."""
+
+    status_code = status.HTTP_401_UNAUTHORIZED
+    code = "not_authenticated"
+
+    def __init__(self, message: str = "Sign in to continue.", *, code: str | None = None):
+        super().__init__(message, code=code)
+        self.headers = {"WWW-Authenticate": "Bearer"}
+
+
+class ForbiddenError(AppError):
+    """Signed in, but this person may not do this in this company."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "forbidden"
+
+
+class ServiceUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "service_unavailable"
+
+
 class ConflictError(AppError):
     """A version/concurrency conflict — the same class of situation
     docs/architecture/state-machines.md names on the frontend (another

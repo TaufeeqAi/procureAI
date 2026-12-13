@@ -43,6 +43,10 @@ PRODUCTION = {
     "gemini_api_key": "key",
     "database_url": "postgresql://user:pw@ep-cool-1.neon.tech/neondb?sslmode=require",
     "cors_origins_raw": "https://procurenixai.vercel.app",
+    "auth_jwks_url": "https://auth.example.com/.well-known/jwks.json",
+    "auth_issuer": "https://auth.example.com",
+    "demo_mode": True,
+    "demo_session_secret": "s" * 48,
 }
 
 
@@ -57,11 +61,19 @@ def test_complete_production_config_starts():
         ({"gemini_api_key": None, "groq_api_key": None}, "GEMINI_API_KEY or GROQ_API_KEY"),
         ({"database_url": LOCAL_URL}, "DATABASE_URL points at this machine"),
         ({"cors_origins_raw": "http://localhost:3000"}, "CORS_ORIGINS_RAW"),
+        ({"auth_jwks_url": None}, "AUTH_JWKS_URL and AUTH_ISSUER"),
+        ({"auth_issuer": None}, "AUTH_JWKS_URL and AUTH_ISSUER"),
+        ({"demo_session_secret": None}, "DEMO_SESSION_SECRET"),
+        ({"demo_session_secret": "too-short"}, "DEMO_SESSION_SECRET"),
     ],
 )
 def test_unsafe_production_config_refuses_to_start(override, problem):
     with pytest.raises(ValidationError, match=problem):
         Settings(**{**PRODUCTION, **override})
+
+
+def test_demo_secret_is_not_needed_with_the_demo_off():
+    assert Settings(**{**PRODUCTION, "demo_mode": False, "demo_session_secret": None}).is_production
 
 
 def test_development_config_is_not_checked():

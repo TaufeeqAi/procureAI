@@ -25,6 +25,7 @@ from app.models.ai_recommendation import (
 )
 from app.models.ai_recommendation import AgentRun as AgentRunModel
 from app.models.requisition import Requisition
+from app.models.user import User
 from app.schemas.ai import ProcurementRecommendation
 
 AGENT_KIND_BY_NAME: dict[str, AgentKind] = {
@@ -102,6 +103,7 @@ async def start_ai_run(
     thread_id: str,
     graph_version: str,
     prompt_version: str,
+    triggered_by_id: str | None = None,
 ) -> None:
     db.add(
         AIRun(
@@ -112,6 +114,7 @@ async def start_ai_run(
             graph_version=graph_version,
             prompt_version=prompt_version,
             started_at=_now(),
+            triggered_by_id=triggered_by_id,
         )
     )
     await db.commit()
@@ -243,8 +246,10 @@ async def list_recent_activity(db: AsyncSession, *, limit: int, days: int) -> li
     cutoff = _now() - timedelta(days=days)
     rows = (
         await db.execute(
-            select(AgentRunModel, Requisition.pr_number)
+            select(AgentRunModel, Requisition.pr_number, User.name)
             .join(Requisition, Requisition.id == AgentRunModel.requisition_id)
+            .join(AIRun, AIRun.id == AgentRunModel.run_id)
+            .outerjoin(User, User.id == AIRun.triggered_by_id)
             .where(AgentRunModel.run_id.is_not(None), AgentRunModel.started_at >= cutoff)
             .order_by(desc(AgentRunModel.started_at))
             .limit(limit)
@@ -252,7 +257,7 @@ async def list_recent_activity(db: AsyncSession, *, limit: int, days: int) -> li
     ).all()
 
     activities: list[dict[str, Any]] = []
-    for step, pr_number in rows:
+    for step, pr_number, triggered_by_name in rows:
         kind = step.agent.value if hasattr(step.agent, "value") else str(step.agent)
         activities.append(
             {
@@ -264,6 +269,7 @@ async def list_recent_activity(db: AsyncSession, *, limit: int, days: int) -> li
                 "status": "complete" if step.status == AgentRunStatus.COMPLETED else "failed",
                 "detail": step.summary or "",
                 "model": step.model,
+                "triggered_by_name": triggered_by_name,
                 "timestamp": (step.completed_at or step.started_at).isoformat(),
             }
         )

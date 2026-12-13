@@ -9,22 +9,28 @@ that could silently drift apart — the exact reasoning
 docs/architecture/backend-contract-parity.md gives for the CamelModel
 schema layer, applied to fixture data instead of API responses.
 
-Run with: python -m seed.seed
+Everything is created in the Demo Company (`org-demo`). Re-running the
+seed resets that company only; other companies' data is left alone.
+
+Run with: alembic upgrade head && python -m seed.seed
 """
 
 import asyncio
 from datetime import UTC, date, datetime
 
-from app.core.database import AsyncSessionLocal, Base, engine
+from app.core.database import AsyncSessionLocal, Base
+from app.core.tenancy import set_session_organization
 from app.models.ai_recommendation import AgentRun, AIRecommendation
 from app.models.communication import CommunicationMessage
 from app.models.delivery import Delivery, DeliveryException, DeliveryTimelineStep
 from app.models.notification import Notification
+from app.models.organization import DEMO_ORGANIZATION_ID, OrgScoped
 from app.models.purchase_order import POLineItem, PurchaseOrder
 from app.models.quote import Quote
 from app.models.requisition import Requisition
 from app.models.rfq import RFQ, RFQRecipient
 from app.models.supplier import Supplier, SupplierPriceHistoryPoint, SupplierTransactionRecord
+from app.services import organization_service
 
 UTC = UTC
 
@@ -557,17 +563,32 @@ async def seed_notifications(session) -> None:
         ))
 
 
+def _company_tables_children_first():
+    """Every company table, ordered so a row is deleted before the rows it
+    points at."""
+    company_tables = {mapper.local_table for mapper in Base.registry.mappers if issubclass(mapper.class_, OrgScoped)}
+    return [table for table in reversed(Base.metadata.sorted_tables) if table in company_tables]
+
+
+async def reset_demo_company() -> None:
+    """Empty the Demo Company and make sure it, the shared demo user and
+    their membership exist. Other companies' data is never touched."""
+    async with AsyncSessionLocal() as session:
+        for table in _company_tables_children_first():
+            await session.execute(table.delete().where(table.c.organization_id == DEMO_ORGANIZATION_ID))
+        await session.commit()
+        await organization_service.ensure_demo_identity(session)
+
+
 async def main() -> None:
-    async with engine.begin() as conn:
-        # Idempotent for local/demo use: drop-and-recreate rather than
-        # relying on migrations having already run — `alembic upgrade
-        # head` is the real schema-management path (see README.md); this
-        # is a convenience for `docker compose up` and local dev, not a
-        # substitute for it in a shared environment.
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
+    """Reset the Demo Company to the hero scenario. Run `alembic upgrade
+    head` first: the schema comes from the migrations."""
+    await reset_demo_company()
 
     async with AsyncSessionLocal() as session:
+        # Every row below is stamped with the Demo Company, and the inserts
+        # run under row-level security like the API's own writes.
+        await set_session_organization(session, DEMO_ORGANIZATION_ID)
         await seed_suppliers(session)
         await seed_requisitions(session)
         await seed_sourcing(session)

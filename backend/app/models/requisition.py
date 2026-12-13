@@ -3,10 +3,11 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, Integer, String
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.ai_recommendation import AgentRun, AIRecommendation
@@ -43,11 +44,12 @@ class PRException(enum.StrEnum):
     EXTERNAL_SYSTEM_FAILURE = "EXTERNAL_SYSTEM_FAILURE"
 
 
-class Requisition(Base):
+class Requisition(OrgScoped, Base):
     __tablename__ = "requisitions"
+    __table_args__ = (UniqueConstraint("organization_id", "pr_number", name="uq_requisitions_org_pr_number"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    pr_number: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    pr_number: Mapped[str] = mapped_column(String(30), index=True)
 
     # MaterialRequirement, flattened — one PR has exactly one requirement
     # in this product's model (no multi-line PRs yet), so a child table

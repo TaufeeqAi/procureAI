@@ -7,9 +7,11 @@ from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.requisition import Requisition
+    from app.models.user import User
 
 
 
@@ -56,7 +58,7 @@ class AIRunStatus(enum.StrEnum):
     FAILED = "FAILED"
 
 
-class AIRun(Base):
+class AIRun(OrgScoped, Base):
     """
     Audit header for one execution of the procurement agent pipeline.
 
@@ -79,12 +81,15 @@ class AIRun(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The signed-in user who started the run. Empty for runs from before sign-in.
+    triggered_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
     requisition: Mapped["Requisition"] = relationship()
     agent_runs: Mapped[list["AgentRun"]] = relationship(back_populates="run")
+    triggered_by: Mapped["User | None"] = relationship()
 
 
-class AIRecommendation(Base):
+class AIRecommendation(OrgScoped, Base):
     """
     One recommendation per requisition (`uselist=False` on the Requisition
     side): a PR is re-analyzed in place rather than accumulating a history
@@ -125,7 +130,7 @@ class AIRecommendation(Base):
     requisition: Mapped["Requisition"] = relationship(back_populates="ai_recommendation")
 
 
-class AgentRun(Base):
+class AgentRun(OrgScoped, Base):
     __tablename__ = "agent_runs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

@@ -3,10 +3,11 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.communication import CommunicationMessage
@@ -37,11 +38,12 @@ class ResponseCompleteness(enum.StrEnum):
     AWAITING = "AWAITING"
 
 
-class RFQ(Base):
+class RFQ(OrgScoped, Base):
     __tablename__ = "rfqs"
+    __table_args__ = (UniqueConstraint("organization_id", "rfq_number", name="uq_rfqs_org_rfq_number"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    rfq_number: Mapped[str] = mapped_column(String(30), unique=True, index=True)
+    rfq_number: Mapped[str] = mapped_column(String(30), index=True)
     requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), index=True)
     material_name: Mapped[str] = mapped_column(String(200))
     due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -53,7 +55,7 @@ class RFQ(Base):
     )
 
 
-class RFQRecipient(Base):
+class RFQRecipient(OrgScoped, Base):
     """
     One row per (RFQ, supplier) pair. This doubles as the frontend's
     `SupplierResponseThread` grouping key — deliberately, rather than

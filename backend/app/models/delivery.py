@@ -7,6 +7,7 @@ from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, Strin
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 from app.models.supplier import RiskLevel
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ class DeliveryTimelineKey(enum.StrEnum):
     DELIVERED = "DELIVERED"
 
 
-class Delivery(Base):
+class Delivery(OrgScoped, Base):
     __tablename__ = "deliveries"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -52,7 +53,7 @@ class Delivery(Base):
     )
 
 
-class DeliveryTimelineStep(Base):
+class DeliveryTimelineStep(OrgScoped, Base):
     __tablename__ = "delivery_timeline_steps"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -65,7 +66,7 @@ class DeliveryTimelineStep(Base):
     delivery: Mapped["Delivery"] = relationship(back_populates="timeline")
 
 
-class DeliveryException(Base):
+class DeliveryException(OrgScoped, Base):
     __tablename__ = "delivery_exceptions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

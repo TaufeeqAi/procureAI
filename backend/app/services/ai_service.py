@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import NotFoundError
 from app.models.ai_recommendation import AgentRun as AgentRunModel
 from app.models.requisition import Requisition
 from app.schemas.ai import (
@@ -117,7 +118,7 @@ async def get_agent_runs(db: AsyncSession, pr_number: str) -> list[AgentRun]:
     pr_result = await db.execute(select(Requisition).where(Requisition.pr_number == pr_number))
     pr = pr_result.scalar_one_or_none()
     if pr is None:
-        return []
+        raise NotFoundError(f"Requisition {pr_number} not found", code="requisition_not_found")
     runs_result = await db.execute(select(AgentRunModel).where(AgentRunModel.requisition_id == pr.id))
     return [
         AgentRun(

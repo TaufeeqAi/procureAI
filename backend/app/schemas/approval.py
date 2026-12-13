@@ -23,5 +23,7 @@ class ApprovalRecord(CamelModel):
     note: str
     total_value: Money | None = None
     approved_by_id: str | None = None
+    # Empty only for approvals recorded before sign-in existed.
+    approved_by_name: str | None = None
     approved_at: datetime
     requisition_status: str

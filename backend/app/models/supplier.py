@@ -3,10 +3,11 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.purchase_order import PurchaseOrder
@@ -33,11 +34,12 @@ class RiskLevel(enum.StrEnum):
     HIGH = "HIGH"
 
 
-class Supplier(Base):
+class Supplier(OrgScoped, Base):
     __tablename__ = "suppliers"
+    __table_args__ = (UniqueConstraint("organization_id", "code", name="uq_suppliers_org_code"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    code: Mapped[str] = mapped_column(String(50), index=True)
     name: Mapped[str] = mapped_column(String(200))
     approval_status: Mapped[SupplierApprovalStatus] = mapped_column(Enum(SupplierApprovalStatus))
     risk_level: Mapped[RiskLevel] = mapped_column(Enum(RiskLevel))
@@ -86,7 +88,7 @@ class Supplier(Base):
     )
 
 
-class SupplierPriceHistoryPoint(Base):
+class SupplierPriceHistoryPoint(OrgScoped, Base):
     """
     Mirrors the frontend's `SupplierPricePoint[]` — seeded as flat rows
     per supplier, the same way lib/mock/queries.ts hand-authored this data
@@ -108,7 +110,7 @@ class SupplierPriceHistoryPoint(Base):
     supplier: Mapped["Supplier"] = relationship(back_populates="price_history")
 
 
-class SupplierTransactionRecord(Base):
+class SupplierTransactionRecord(OrgScoped, Base):
     """Mirrors the frontend's `SupplierTransaction[]` — see
     SupplierPriceHistoryPoint's docstring for why this is a seeded flat
     table rather than a PO/delivery derivation."""

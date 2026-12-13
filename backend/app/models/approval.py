@@ -2,17 +2,19 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.organization import OrgScoped
 
 if TYPE_CHECKING:
     from app.models.requisition import Requisition
     from app.models.supplier import Supplier
+    from app.models.user import User
 
 
-class ProcurementApproval(Base):
+class ProcurementApproval(OrgScoped, Base):
     """
     The buyer's recorded decision for a requisition — the record an audit
     pulls. One approval per requisition, immutable once written.
@@ -24,6 +26,9 @@ class ProcurementApproval(Base):
     """
 
     __tablename__ = "procurement_approvals"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "idempotency_key", name="uq_procurement_approvals_org_idempotency_key"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     requisition_id: Mapped[str] = mapped_column(ForeignKey("requisitions.id"), unique=True, index=True)
@@ -38,11 +43,13 @@ class ProcurementApproval(Base):
     total_value_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
     total_value_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
 
-    idempotency_key: Mapped[str] = mapped_column(String(100), unique=True)
+    idempotency_key: Mapped[str] = mapped_column(String(100))
 
-    # Populated by the CurrentUser dependency once authentication exists.
-    approved_by_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # The signed-in user who approved. Empty only for approvals recorded
+    # before sign-in existed.
+    approved_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
 
     requisition: Mapped["Requisition"] = relationship()
     supplier: Mapped["Supplier"] = relationship()
+    approved_by: Mapped["User | None"] = relationship()

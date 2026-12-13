@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     app_name: str = "ProcurenixAI"
     api_v1_prefix: str = "/api/v1"
     environment: str = "development"
+    # Offer "Try the demo": visitors get a session in the Demo Company
+    # without an account (POST /auth/demo).
     demo_mode: bool = True
     debug: bool = True
 
@@ -66,6 +68,28 @@ class Settings(BaseSettings):
     ai_rate_limit_global: str = "300/day"
 
     # ----------------------------------------------------------------------
+    # Sign-in. See app/core/auth.py.
+    # ----------------------------------------------------------------------
+    # The login provider (Neon Auth) signs short-lived tokens; the API checks
+    # them against the provider's public keys at AUTH_JWKS_URL. AUTH_ISSUER is
+    # the token's `iss` claim; AUTH_AUDIENCE its `aud` claim, which defaults
+    # to the issuer. Leave AUTH_JWKS_URL empty to accept only demo sessions.
+    auth_jwks_url: str | None = None
+    auth_issuer: str | None = None
+    auth_audience: str | None = None
+    # Accepting an invitation needs the invited email, signed in. With this
+    # on, the provider must also say the address is verified.
+    auth_require_verified_email: bool = True
+    # Signs the API's own "Try the demo" sessions. In production set a long
+    # random value (e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`).
+    # Elsewhere a random one is made at startup when this is empty, so demo
+    # sessions end when the API restarts.
+    demo_session_secret: str | None = None
+    demo_session_hours: int = 8
+    # Limit on starting demo sessions, per client IP.
+    demo_session_rate_limit: str = "10/hour;30/day"
+
+    # ----------------------------------------------------------------------
     # AI and LangGraph configuration
     # ----------------------------------------------------------------------
     langsmith_api_key: str | None = None
@@ -91,7 +115,7 @@ class Settings(BaseSettings):
     # AI streaming configuration
     ai_ux_stream_heartbeat_seconds: float = 15.0
 
-    @field_validator("ai_rate_limit_per_ip", "ai_rate_limit_global")
+    @field_validator("ai_rate_limit_per_ip", "ai_rate_limit_global", "demo_session_rate_limit")
     @classmethod
     def _check_rate_limit(cls, value: str) -> str:
         from app.core.rate_limit import parse_rules
@@ -130,6 +154,10 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL points at this machine; use the hosted database's URL")
         if not any(urlsplit(origin).hostname not in _LOCAL_HOSTS for origin in self.cors_origins):
             problems.append("CORS_ORIGINS_RAW must include the deployed frontend's URL")
+        if not (self.auth_jwks_url and self.auth_issuer):
+            problems.append("set AUTH_JWKS_URL and AUTH_ISSUER so people can sign in")
+        if self.demo_mode and len(self.demo_session_secret or "") < 32:
+            problems.append("DEMO_SESSION_SECRET must be at least 32 characters (or set DEMO_MODE=false)")
 
         if problems:
             raise ValueError("Refusing to start with ENVIRONMENT=production: " + "; ".join(problems) + ".")

@@ -6,6 +6,7 @@ from sqlalchemy import Boolean, DateTime, Enum, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, utc_now
+from app.models.organization import OrgScoped
 
 
 class NotificationSeverity(enum.StrEnum):
@@ -17,7 +18,7 @@ class NotificationSeverity(enum.StrEnum):
     INFORMATION = "INFORMATION"
 
 
-class Notification(Base):
+class Notification(OrgScoped, Base):
     """
     Not in the master plan's original models/ list — added because the
     frontend's Notification Center needs a real backing table,
