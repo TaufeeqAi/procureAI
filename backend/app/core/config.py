@@ -205,6 +205,8 @@ class Settings(BaseSettings):
             problems.append("DEMO_SESSION_SECRET must be at least 32 characters (or set DEMO_MODE=false)")
         if self.storage_backend == "local":
             problems.append("STORAGE_BACKEND=local loses files on every deploy; use s3 or none")
+        if self.cron_secret and len(self.cron_secret) < 32:
+            problems.append("CRON_SECRET must be at least 32 characters")
         if self.email_provider == "console":
             problems.append("EMAIL_PROVIDER=console writes suppliers' private links to the log; use resend or none")
         if self.public_frontend_url is None:

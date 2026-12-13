@@ -65,6 +65,10 @@ def test_complete_production_config_starts():
         ({"auth_issuer": None}, "AUTH_JWKS_URL and AUTH_ISSUER"),
         ({"demo_session_secret": None}, "DEMO_SESSION_SECRET"),
         ({"demo_session_secret": "too-short"}, "DEMO_SESSION_SECRET"),
+        ({"storage_backend": "local"}, "STORAGE_BACKEND=local"),
+        ({"email_provider": "console"}, "EMAIL_PROVIDER=console"),
+        ({"cron_secret": "short"}, "CRON_SECRET"),
+        ({"cors_origins_raw": "http://localhost:3000", "frontend_url": None}, "FRONTEND_URL"),
     ],
 )
 def test_unsafe_production_config_refuses_to_start(override, problem):
@@ -85,3 +89,19 @@ def test_development_config_is_not_checked():
 def test_invalid_rate_limit_is_rejected():
     with pytest.raises(ValidationError, match="Invalid rate limit"):
         Settings(_env_file=None, ai_rate_limit_per_ip="lots")
+
+
+def test_email_and_storage_settings_must_come_together():
+    with pytest.raises(ValidationError, match="RESEND_API_KEY and EMAIL_FROM"):
+        Settings(_env_file=None, email_provider="resend")
+    with pytest.raises(ValidationError, match="S3_ENDPOINT_URL"):
+        Settings(_env_file=None, storage_backend="s3")
+
+
+def test_email_and_storage_are_off_in_production_unless_chosen():
+    settings = Settings(**PRODUCTION)
+
+    assert settings.email_mode == "none"
+    assert settings.storage_mode == "none"
+    assert settings.public_frontend_url == "https://procurenixai.vercel.app"
+    assert Settings(_env_file=None).email_mode == "console"

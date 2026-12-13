@@ -82,7 +82,7 @@ async def _load_suppliers(db: AsyncSession, ids: list[str]) -> dict[str, Supplie
     return {s.id: s for s in rows}
 
 
-async def _load_rfq(db: AsyncSession, rfq_number: str) -> RFQ:
+async def load_rfq(db: AsyncSession, rfq_number: str) -> RFQ:
     rfq = (
         await db.execute(
             select(RFQ)
@@ -334,7 +334,7 @@ async def new_link(
 ) -> SupplierLink:
     """A fresh link for one supplier, for the buyer to share; the previous
     link stops working."""
-    rfq = await _load_rfq(db, rfq_number)
+    rfq = await load_rfq(db, rfq_number)
     recipient = _recipient(rfq, supplier_id)
     token, link = issue_link(recipient, _reissue_expiry(rfq), actor_user_id)
     if recipient.delivery_channel != "EMAIL":
@@ -379,6 +379,12 @@ async def remind(
     delivery, message = await _deliver(
         recipient, rfq=rfq, organization=organization, actor=actor, token=token, reminder=True
     )
+    if delivery != "EMAILED" and actor is None:
+        # An automatic reminder that didn't go: nobody would see the new
+        # link, so keep the supplier's current one working instead.
+        result = _link_result(recipient, token, link, delivery, message)
+        await db.rollback()
+        return result
     if delivery == "EMAILED":
         recipient.reminders_sent += 1
         recipient.last_reminded_at = _now()
@@ -398,7 +404,7 @@ async def remind(
 async def send_reminder(
     db: AsyncSession, *, rfq_number: str, supplier_id: str, organization: Organization, actor: User
 ) -> ReminderResult:
-    rfq = await _load_rfq(db, rfq_number)
+    rfq = await load_rfq(db, rfq_number)
     recipient = _recipient(rfq, supplier_id)
     link = await remind(db, recipient, rfq=rfq, organization=organization, actor=actor)
     detail = await rfq_service.get_rfq_detail(db, rfq_number)

@@ -9,6 +9,7 @@ from app.api import (
     dashboard,
     deliveries,
     intelligence,
+    internal,
     notifications,
     organizations,
     purchase_orders,
@@ -30,6 +31,8 @@ api_router.include_router(auth.router)
 api_router.include_router(organizations.router)
 # A supplier's quote page: the link's token names the company.
 api_router.include_router(supplier_portal.router)
+# Scheduled jobs (reminders), protected by CRON_SECRET.
+api_router.include_router(internal.router)
 
 # Everything else acts on one company's data. Resolving the company here,
 # at include time, makes it the first dependency on every route below, so
