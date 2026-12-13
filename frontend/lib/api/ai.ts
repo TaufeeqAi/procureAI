@@ -8,6 +8,7 @@ import type {
 import type { ConfidenceBand } from "@/types/common";
 import type { WhatIfResponse } from "@/types/intelligence";
 import { BROWSER_API_BASE_URL as API_BASE_URL, apiErrorMessage } from "@/lib/api/browser";
+import { authorizedFetch } from "@/lib/api/session-token";
 
 type StreamHandlers = {
   onEvent: (event: AIStreamEnvelope) => void;
@@ -72,7 +73,7 @@ async function readSSE(
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authorizedFetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json", ...(init?.headers ?? {}) },
     cache: "no-store",
@@ -96,7 +97,7 @@ export async function streamProcurementAI(
   signal?: AbortSignal,
   threadId?: string,
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/ai/procurement/${encodeURIComponent(prNumber)}/stream`, {
+  const response = await authorizedFetch(`${API_BASE_URL}/ai/procurement/${encodeURIComponent(prNumber)}/stream`, {
     method: "POST",
     headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
     body: JSON.stringify(threadId ? { thread_id: threadId } : {}),
@@ -120,7 +121,7 @@ export async function getWhatIfScenario(
   const params = new URLSearchParams({ required_date: requiredDate });
   if (quantity) params.set("quantity", String(quantity));
   
-  const response = await fetch(`${API_BASE_URL}/requisitions/${encodeURIComponent(prNumber)}/what-if?${params.toString()}`, {
+  const response = await authorizedFetch(`${API_BASE_URL}/requisitions/${encodeURIComponent(prNumber)}/what-if?${params.toString()}`, {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
@@ -131,7 +132,7 @@ export async function getWhatIfScenario(
 }
 
 export async function askProcurementAI(prNumber: string, requestPayload: AIQuestionRequest): Promise<AIQuestionExchange> {
-  const response = await fetch(`${API_BASE_URL}/ai/procurement/${encodeURIComponent(prNumber)}/ask`, {
+  const response = await authorizedFetch(`${API_BASE_URL}/ai/procurement/${encodeURIComponent(prNumber)}/ask`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify({ question: requestPayload.question, thread_id: requestPayload.threadId }),

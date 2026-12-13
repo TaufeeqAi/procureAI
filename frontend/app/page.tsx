@@ -2,10 +2,9 @@ import { redirect } from "next/navigation";
 import { routes } from "@/lib/constants/routes";
 
 /**
- * There is no session/auth layer yet, so the root route always starts the
- * demo journey at Login (see docs/architecture/user-journey.md,
- * "Login → Command Center"). A real session check belongs here once auth exists.
+ * The route guard (proxy.ts) sends visitors without a session to /login;
+ * everyone else starts at the Command Center.
  */
 export default function RootPage() {
-  redirect(routes.login());
+  redirect(routes.dashboard());
 }

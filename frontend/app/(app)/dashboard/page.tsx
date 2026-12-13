@@ -3,6 +3,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { KPITile, DecisionQueueCard, PipelineWidget, ActivityFeed, AIOpportunityRow } from "@/components/procurement/dashboard-widgets";
 import { AIStandingBriefCard } from "@/components/ai/AIStandingBriefCard";
 import { Greeting } from "@/components/procurement/Greeting";
+import { EmptyCompanyNotice } from "@/components/procurement/EmptyCompanyNotice";
+import { getCurrentOrganization, getMe } from "@/lib/api/organizations";
 import { getDashboardData, getProcurementPipeline } from "@/lib/api/queries";
 import { formatDate, formatMoneyCompact } from "@/lib/utils/format";
 import { routes } from "@/lib/constants/routes";
@@ -10,7 +12,14 @@ import { routes } from "@/lib/constants/routes";
 export const metadata = { title: "Command Center" };
 
 export default async function DashboardPage() {
-  const [data, pipeline] = await Promise.all([getDashboardData(), getProcurementPipeline()]);
+  const [data, pipeline, me, organization] = await Promise.all([
+    getDashboardData(),
+    getProcurementPipeline(),
+    getMe(),
+    getCurrentOrganization(),
+  ]);
+  const firstName = me.isDemo ? "Procurement Team" : me.user.name.split(/\s+/)[0] || me.user.name;
+  const isEmpty = !organization.isDemo && pipeline.every((stage) => stage.value === 0) && data.decisionQueue.length === 0;
   const today = new Date().toISOString();
 
   const { openPrs, recommendationsReady, pendingApprovals } = data.summary;
@@ -30,7 +39,7 @@ export default async function DashboardPage() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
-            <Greeting name="Procurement Team" />
+            <Greeting name={firstName} />
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
             {pendingApprovals + data.decisionQueue.length > 0
@@ -47,6 +56,8 @@ export default async function DashboardPage() {
           </ButtonLink>
         </div>
       </div>
+
+      {isEmpty && <EmptyCompanyNotice companyName={organization.name} canInvite={organization.permissions.includes("manage_members")} />}
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KPITile 

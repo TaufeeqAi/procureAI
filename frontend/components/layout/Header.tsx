@@ -4,20 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { Bell, Menu, Search } from "lucide-react";
 import { BRAND_NAME } from "@/lib/constants/brand";
-import { DEMO_USER } from "@/lib/constants/demo-user";
 import { routes } from "@/lib/constants/routes";
+import type { AppSession } from "@/lib/auth/session-context";
 import { ProcurementAIChat } from "@/components/ai/ProcurementAIChat";
+import { CompanySwitcher } from "@/components/layout/CompanySwitcher";
+import { UserMenu } from "@/components/layout/UserMenu";
 
 export interface HeaderProps {
   onMenuClick: () => void;
   unreadNotifications: number;
+  session: AppSession;
 }
 
-function initials(name: string): string {
-  return name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
-}
-
-export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
+export function Header({ onMenuClick, unreadNotifications, session }: HeaderProps) {
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   return (
@@ -34,6 +33,8 @@ export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
               {BRAND_NAME}
             </span>
           </div>
+
+          <CompanySwitcher session={session} />
         </div>
 
         <div className="flex items-center gap-2">
@@ -63,14 +64,7 @@ export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
             Ask AI
           </button>
 
-          <Link
-            href={routes.settings()}
-            aria-label={`${DEMO_USER.name} · Settings`}
-            title={DEMO_USER.name}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-bold text-ink-inverse"
-          >
-            {initials(DEMO_USER.name)}
-          </Link>
+          <UserMenu session={session} />
         </div>
       </header>
 

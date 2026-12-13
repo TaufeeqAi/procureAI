@@ -86,6 +86,10 @@ export function ApprovalConfirm({
         </p>
         <dl className="grid grid-cols-2 gap-2 text-xs text-ink-secondary">
           <div>
+            <dt className="text-ink-tertiary">Approved by</dt>
+            <dd>{approval.approvedByName ?? "Not recorded"}</dd>
+          </div>
+          <div>
             <dt className="text-ink-tertiary">Approved at</dt>
             <dd>{formatDateTime(approval.approvedAt)}</dd>
           </div>

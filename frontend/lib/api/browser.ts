@@ -1,7 +1,10 @@
 /**
  * Browser-side transport for client components (AI stream and Q&A, the
  * global assistant, mutations). Server components use `lib/api/client.ts`.
+ * Requests carry the visitor's credentials (lib/api/session-token.ts).
  */
+
+import { authorizedFetch } from "@/lib/api/session-token";
 
 export const BROWSER_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
@@ -48,11 +51,12 @@ export async function browserRequest<T>(
   path: string,
   init?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
 ): Promise<T> {
-  const response = await fetch(`${BROWSER_API_BASE_URL}${path}`, {
+  const response = await authorizedFetch(`${BROWSER_API_BASE_URL}${path}`, {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json", ...(init?.headers ?? {}) },
     cache: "no-store",
   });
+  if (response.status === 204) return undefined as T;
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     throw new BrowserApiError(

@@ -207,6 +207,8 @@ export interface ApprovalRecord {
   note: string;
   totalValue?: Money | null;
   approvedById?: string | null;
+  /** Empty only for approvals recorded before sign-in existed. */
+  approvedByName?: string | null;
   approvedAt: ISODateTime;
   requisitionStatus: PRStatus;
 }

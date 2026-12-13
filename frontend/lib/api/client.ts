@@ -4,7 +4,14 @@
  * Transport concerns live in one place. Route components and
  * domain query functions should only think in procurement concepts; they do
  * not build URLs, parse error envelopes, or manage request timeouts.
+ *
+ * Every request carries the visitor's credentials (lib/auth/session.ts).
+ * When the API refuses them, the visitor is sent where they can fix it:
+ * the login page, company setup, or a reset of a company they've left.
  */
+
+import { redirect, unstable_rethrow } from "next/navigation";
+import { getApiHeaders } from "@/lib/auth/session";
 
 export interface ApiErrorBody {
   code: string;
@@ -91,10 +98,18 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
  * slightly slower read. Explicit cache/revalidation semantics can follow
  * once the mutation model grows beyond approvals.
  */
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+/** Send the visitor somewhere that resolves a refused sign-in. Never returns. */
+function redirectForAuthFailure(status: number, body: ApiErrorBody): void {
+  if (status === 401) redirect("/api/session/end?reason=expired");
+  if (status === 403 && body.code === "no_organization") redirect("/onboarding");
+  if (status === 403 && body.code === "not_a_member") redirect("/api/session/organization?next=/dashboard");
+}
+
+export async function apiGet<T>(path: string, init?: RequestInit & { anonymous?: boolean }): Promise<T> {
   const normalizedPath = path.replace(/^\/+/, "");
   const url = `${getApiBaseUrl()}/${normalizedPath}`;
   const timeout = createTimeoutSignal(DEFAULT_TIMEOUT_MS);
+  const credentials = init?.anonymous ? {} : await getApiHeaders();
 
   try {
     const response = await fetch(url, {
@@ -103,17 +118,21 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
       cache: "no-store",
       headers: {
         Accept: "application/json",
+        ...credentials,
         ...(init?.headers ?? {}),
       },
       signal: init?.signal ?? timeout.signal,
     });
 
     if (!response.ok) {
-      throw new ApiClientError(response.status, await parseErrorBody(response), url);
+      const body = await parseErrorBody(response);
+      if (!init?.anonymous) redirectForAuthFailure(response.status, body);
+      throw new ApiClientError(response.status, body, url);
     }
 
     return (await response.json()) as T;
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiClientError) {
       throw error;
     }

@@ -18,6 +18,8 @@ interface AIActivityItem {
   detail: string;
   /** The model that produced this step's output. */
   model?: string | null;
+  /** Who started the run; empty for runs from before sign-in existed. */
+  triggered_by_name?: string | null;
   timestamp: string;
 }
 
@@ -286,6 +288,13 @@ export default async function AIActivityPage() {
                               </>
                             )}
                           </time>
+
+                          {item.triggered_by_name && (
+                            <>
+                              <span className="text-ink-tertiary/50">·</span>
+                              <span>Started by {item.triggered_by_name}</span>
+                            </>
+                          )}
                           
                           {(score !== undefined || confidence !== undefined) && (
                             <div className="flex items-center gap-2">
