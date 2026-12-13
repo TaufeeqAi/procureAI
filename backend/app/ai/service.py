@@ -977,10 +977,10 @@ class ProcurementAIService:
                 if item["type"] == "run.completed":
                     return ProcurementAIRunOut.model_validate(item["data"]["run"])
                 if item["type"] == "run.failed":
-                    error = AIExecutionError(item["data"].get("message") or "Procurement AI run failed.")
+                    error = AIExecutionError(item["data"].get("message") or "AI run failed.")
                     error.code = item["data"].get("code") or "ai_execution_failed"
                     raise error
-        raise AIExecutionError(f"Procurement AI run for {pr_number} ended without a result.")
+        raise AIExecutionError(f"AI run for {pr_number} ended without a result.")
 
     @staticmethod
     async def _record_start(db: AsyncSession, **kwargs: Any) -> None:
@@ -1071,7 +1071,7 @@ class ProcurementAIService:
                 ),
                 "model": config.gemini_model,
                 "detail": (
-                    "Procurement AI run started."
+                    "AI run started."
                 ),
             },
         )

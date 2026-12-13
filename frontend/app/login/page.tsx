@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { BRAND_NAME } from "@/lib/constants/brand";
 import { routes } from "@/lib/constants/routes";
 
 /**
@@ -30,7 +31,7 @@ export default function LoginPage() {
             P
           </div>
           <h1 className="text-lg font-semibold tracking-tight text-ink-primary">
-            Procurement AI
+            {BRAND_NAME}
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">Intelligent procurement workspace</p>
         </div>

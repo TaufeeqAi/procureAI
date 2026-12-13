@@ -2,10 +2,11 @@
 
 import { useEffect } from "react";
 import { ErrorState } from "@/components/shared/states";
+import { BRAND_NAME } from "@/lib/constants/brand";
 
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    console.error("Procurement AI UI error", error);
+    console.error(`${BRAND_NAME} UI error`, error);
   }, [error]);
 
   return (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { BRAND_NAME } from "@/lib/constants/brand";
 import { ALL_NAV, isNavItemActive } from "@/lib/constants/nav";
 import type { NavCounts } from "@/types/procurement";
 
@@ -28,7 +29,7 @@ export function MobileNavigation({ open, onClose, counts }: MobileNavigationProp
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
-          <span className="text-sm font-semibold text-ink-primary">Procurement AI</span>
+          <span className="text-sm font-semibold text-ink-primary">{BRAND_NAME}</span>
           <button type="button" onClick={onClose} aria-label="Close navigation" className="rounded-md p-1.5 text-ink-secondary hover:bg-surface-raised">
             <X className="h-4.5 w-4.5" />
           </button>

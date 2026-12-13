@@ -1,7 +1,7 @@
 [project]
 name = "procurement-ai-api"
 version = "0.1.0"
-description = "Procurement AI — procurement intelligence & orchestration platform (FastAPI + PostgreSQL backend)."
+description = "ProcurenixAI — procurement intelligence & orchestration platform (FastAPI + PostgreSQL backend)."
 requires-python = ">=3.12"
 readme = "README.md"
 

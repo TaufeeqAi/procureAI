@@ -7,6 +7,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { ChatMarkdown } from "@/components/ai/ChatMarkdown";
 import { askProcurementAI } from "@/lib/api/ai";
 import { browserRequest } from "@/lib/api/browser";
+import { BRAND_NAME } from "@/lib/constants/brand";
 import { cn } from "@/lib/utils/cn";
 
 interface Message {
@@ -172,7 +173,7 @@ export function ProcurementAIChat({ open, onClose }: ProcurementAIChatProps) {
     <Drawer
       open={open}
       onClose={onClose}
-      title="Procurement AI Assistant"
+      title={`${BRAND_NAME} Assistant`}
       description={
         isContextualMode
           ? `Contextual mode · grounded in ${currentPrNumber}`
@@ -198,7 +199,7 @@ export function ProcurementAIChat({ open, onClose }: ProcurementAIChatProps) {
                   <p className="text-sm text-ink-primary">
                     {isContextualMode
                       ? `Hello! I'm analyzing ${currentPrNumber}. I can help you understand the recommendation, risks, and negotiation strategy for this specific PR.`
-                      : "Hello! I'm your Procurement AI assistant. I can help you with:"}
+                      : `Hello! I'm the ${BRAND_NAME} assistant. I can help you with:`}
                   </p>
                   {!isContextualMode && (
                     <ul className="mt-2 ml-5 list-disc space-y-1 text-sm text-ink-secondary">

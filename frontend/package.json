@@ -2,7 +2,7 @@
   "name": "procurement-ai",
   "version": "0.2.0",
   "private": true,
-  "description": "Procurement AI — procurement intelligence & orchestration platform (frontend workspace).",
+  "description": "ProcurenixAI — procurement intelligence & orchestration platform (frontend workspace).",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -1,4 +1,4 @@
-# Procurement AI — Backend API (FastAPI + PostgreSQL)
+# ProcurenixAI — Backend API (FastAPI + PostgreSQL)
 
 Replaces the frontend's mock persistence layer while preserving its
 conceptual model — see `docs/architecture/backend-contract-parity.md` for

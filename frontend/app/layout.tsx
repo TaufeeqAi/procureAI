@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "@/app/globals.css";
+import { BRAND_NAME } from "@/lib/constants/brand";
 
 /**
  * Fonts load via the `geist` npm package rather than `next/font/google`.
@@ -12,8 +13,8 @@ import "@/app/globals.css";
  */
 export const metadata: Metadata = {
   title: {
-    default: "Procurement AI",
-    template: "%s · Procurement AI",
+    default: BRAND_NAME,
+    template: `%s · ${BRAND_NAME}`,
   },
   description:
     "AI-assisted procurement intelligence and orchestration workspace for purchase officers.",

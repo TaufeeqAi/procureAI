@@ -22,7 +22,7 @@ from app.models.supplier import Supplier
 logger = logging.getLogger(__name__)
 
 GENERAL_SYSTEM_PROMPT = """
-You are the Procurement AI Assistant.
+You are the ProcurenixAI Assistant.
 You help procurement professionals with system-wide questions.
 RULES:
 1. Use the available tools to fetch real data. Never fabricate numbers.

@@ -1,8 +1,8 @@
-# Procurement AI
+# ProcurenixAI
 
 **Procurement intelligence and orchestration platform for enterprise purchasing teams.**
 
-Procurement AI is a decision workspace for purchase officers. It sits on top of an existing
+ProcurenixAI is a decision workspace for purchase officers. It sits on top of an existing
 purchase-requisition / ERP landscape rather than replacing it, and carries each requisition from
 intake through sourcing, quote evaluation, supplier selection, approval, purchase order and
 delivery — with a multi-agent AI layer that explains every recommendation against auditable,
@@ -272,7 +272,7 @@ Process environment variables take precedence over the `.env` file.
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_NAME` | `Procurement AI` | Title shown in the OpenAPI documentation. |
+| `APP_NAME` | `ProcurenixAI` | Title shown in the OpenAPI documentation. |
 | `API_V1_PREFIX` | `/api/v1` | Mount point for all versioned routes. |
 | `ENVIRONMENT` | `development` | Deployment environment label. |
 | `DEBUG` | `true` | Enables SQL statement echo. Set to `false` outside development. |
@@ -290,7 +290,7 @@ Process environment variables take precedence over the `.env` file.
 | `GROQ_MAX_RETRIES` | `2` | Client-level retries per model call. |
 | `LANGGRAPH_CHECKPOINT_ENABLED` | `true` | Persist graph state to PostgreSQL per thread. |
 | `AI_GRAPH_VERSION` | `procurement-graph.v1` | Version label stamped on every AI run. |
-| `AI_PROMPT_VERSION` | `procurement-prompts.v2` | Version label stamped on every AI run. |
+| `AI_PROMPT_VERSION` | `procurement-prompts.v3` | Version label stamped on every AI run. |
 | `AI_UX_STREAM_HEARTBEAT_SECONDS` | `15` | Interval between SSE heartbeat events while agents work. |
 | `LANGSMITH_API_KEY`, `LANGSMITH_TRACING` | — / `false` | Reserved for tracing; not yet wired into the runtime. |
 

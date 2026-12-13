@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Bell, Menu, Search } from "lucide-react";
 import { currentUser } from "@/lib/mock";
+import { BRAND_NAME } from "@/lib/constants/brand";
 import { routes } from "@/lib/constants/routes";
 import { ProcurementAIChat } from "@/components/ai/ProcurementAIChat";
 
@@ -30,7 +31,7 @@ export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
           <div className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-xs font-bold text-ink-inverse">P</div>
             <span className="hidden text-[13px] font-semibold uppercase tracking-wide text-ink-primary sm:inline">
-              Procurement AI
+              {BRAND_NAME}
             </span>
           </div>
         </div>
@@ -59,7 +60,7 @@ export function Header({ onMenuClick, unreadNotifications }: HeaderProps) {
             className="hidden items-center gap-1.5 rounded-md bg-surface-raised px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ai lg:flex"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-ai" aria-hidden="true" />
-            Procurement AI
+            Ask AI
           </button>
 
           <Link href={routes.settings()} className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-bold text-ink-inverse">

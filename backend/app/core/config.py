@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Procurement AI"
+    app_name: str = "ProcurenixAI"
     api_v1_prefix: str = "/api/v1"
     environment: str = "development"
     demo_mode: bool = True
@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     groq_max_retries: int = 2
     
     ai_graph_version: str = "procurement-graph.v1"
-    ai_prompt_version: str = "procurement-prompts.v2"
+    ai_prompt_version: str = "procurement-prompts.v3"
     
     # AI streaming configuration
     ai_ux_stream_heartbeat_seconds: float = 15.0

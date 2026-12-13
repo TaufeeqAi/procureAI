@@ -3,10 +3,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
-PROMPT_VERSION = "procurement-prompts.v2"
+PROMPT_VERSION = "procurement-prompts.v3"
 
 BASE_GUARDRAILS = """
-You are operating inside Procurement AI.
+You are operating inside ProcurenixAI.
 
 AUTHORITATIVE DATA RULES:
 1. PostgreSQL-backed facts and deterministic calculations are authoritative.
