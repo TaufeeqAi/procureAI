@@ -138,7 +138,9 @@ flowchart LR
 | Persistence | PostgreSQL 17 (16+ supported), SQLAlchemy 2.0 async, `asyncpg`, Alembic (`psycopg` 3 for migrations) |
 | AI orchestration | LangGraph, LangChain, `langgraph-checkpoint-postgres` |
 | Language models | Google Gemini (primary) via `langchain-google-genai`; Groq (fallback) via `langchain-groq` |
-| Testing | pytest, pytest-asyncio, httpx, aiosqlite |
+| Testing | pytest, pytest-asyncio, httpx, against PostgreSQL 17 |
+| CI | GitHub Actions (`.github/workflows/ci.yml`) |
+| Monitoring | Sentry (optional, both apps), JSON logs with request IDs |
 | Code quality | Ruff (backend); ESLint, Prettier, `tsc` (frontend) |
 | Packaging | Hatchling + `uv.lock` (backend); npm (frontend) |
 | Containers | Docker, Docker Compose |
@@ -177,7 +179,7 @@ procurement-ai/
 ├── frontend/
 │   ├── app/                     Routes: login, (app) route group, per-PR workspace tabs
 │   ├── components/              ai/, procurement/, suppliers/, rfq/, quotes/, orders/, delivery/, layout/, ui/
-│   ├── lib/                     api/ clients, hooks/, constants/, utils/, mock/ (legacy fixtures)
+│   ├── lib/                     api/ clients, hooks/, constants/, utils/
 │   ├── types/                   Domain types mirroring backend camelCase schemas
 │   └── package.json
 ├── docs/architecture/           Design system, IA, state machines, AI UX, decision records
@@ -274,14 +276,20 @@ Process environment variables take precedence over the `.env` file.
 |---|---|---|
 | `APP_NAME` | `ProcurenixAI` | Title shown in the OpenAPI documentation. |
 | `API_V1_PREFIX` | `/api/v1` | Mount point for all versioned routes. |
-| `ENVIRONMENT` | `development` | Deployment environment label. |
-| `DEBUG` | `true` | Enables SQL statement echo. Set to `false` outside development. |
+| `ENVIRONMENT` | `development` | Deployment environment label. With `production`, the API refuses to start if `DEBUG` is on, no AI key is set, `DATABASE_URL` points at localhost, or `CORS_ORIGINS_RAW` lists only localhost. |
+| `DEBUG` | `true` | Enables SQL statement echo. Must be `false` in production. |
 | `DEMO_MODE` | `true` | Demonstration-mode flag. |
 | `DATABASE_URL` | `postgresql+asyncpg://procurement:procurement@localhost:5432/procurement_ai` | Async database URL. The sync URL used by Alembic and the checkpointer is derived from it. |
 | `CORS_ORIGINS_RAW` | `http://localhost:3000` | Comma-separated list of allowed browser origins. |
 | `LOG_LEVEL` | `INFO` | Root log level. |
+| `LOG_FORMAT` | `text` | `json` writes one JSON object per line, with the request ID; use it on hosted environments. |
+| `SENTRY_DSN` | — | Optional. Sends unhandled errors to Sentry. |
+| `SENTRY_TRACES_SAMPLE_RATE` | `0.0` | Share of requests traced for performance in Sentry. |
+| `AI_RATE_LIMIT_ENABLED` | `true` | Limits the four endpoints that call a model. |
+| `AI_RATE_LIMIT_PER_IP` | `5/minute;40/day` | Allowance per client IP. Units: `second`, `minute`, `hour`, `day`. |
+| `AI_RATE_LIMIT_GLOBAL` | `300/day` | Allowance across all clients, so the model quota holds even if IPs are faked. |
 | `GEMINI_API_KEY` | — | **Required for AI features.** Primary model credentials. |
-| `GEMINI_MODEL` | `gemini-1.5-pro` | Primary model name (`.env.example` uses `gemini-flash-latest`). |
+| `GEMINI_MODEL` | `gemini-flash-latest` | Primary model name. |
 | `GROQ_API_KEY` | — | Optional. Enables automatic fallback to Groq when Gemini fails. |
 | `GROQ_MODEL` | `qwen/qwen3-32b` | Fallback model name. |
 | `GROQ_TEMPERATURE` | `0.0` | Sampling temperature (applied to primary and fallback models). |
@@ -503,7 +511,13 @@ All routes are prefixed with `/api/v1`. Responses are camelCase JSON. Errors sha
 | `POST` | `/ai/procurement/{pr_number}/ask` | Grounded question answering for one requisition. |
 | `POST` | `/ai/chat` | Global procurement assistant. |
 | `GET` | `/ai/activity` | Agent steps from live AI runs (with run ID and model), newest first. |
-| `GET` | `/health` | Liveness probe (unversioned). |
+| `GET` | `/negotiation-opportunities` | Quotes priced more than 3% above the supplier's average, largest gap first. |
+| `GET` | `/health` | Liveness probe (unversioned). Doesn't touch the database. |
+| `GET` | `/health/ready` | Readiness probe (unversioned): 503 if the database can't be reached. |
+
+Requests to the four endpoints that call a model return `429` with a `Retry-After` header once
+a client's allowance is used up (see `AI_RATE_LIMIT_*`). Every response carries an
+`X-Request-ID` header, which also appears on the matching log lines.
 
 ---
 
@@ -537,9 +551,9 @@ grounded Q&A.
 ## Testing and quality
 
 ```bash
-# Backend
+# Backend (needs Postgres: `docker compose up -d postgres`)
 cd backend
-pytest                 # ai/, api/, calculations/, services/
+pytest                 # ai/, api/, calculations/, core/, services/
 ruff check .
 
 # Frontend
@@ -549,10 +563,16 @@ npm run typecheck
 npm run build
 ```
 
-Backend tests run against in-memory SQLite (via `aiosqlite`) for speed; the model layer uses only
-cross-dialect constructs to keep that substitution safe. PostgreSQL-specific behaviour is
-verified through the Docker Compose environment. See `backend/tests/conftest.py` for the
-rationale and its limits.
+Backend tests run against PostgreSQL, the database production uses. The database comes from
+`TEST_DATABASE_URL` (default: database `procurement_ai_test` on the Docker Compose Postgres) and
+is created if missing; its name must end in `_test`, because the suite drops and recreates the
+schema. Once per session the Alembic migrations run up, down and up again, and a test checks
+that the models and migrations match. Tests that need no database (the calculations, for
+example) run without one. See `backend/tests/conftest.py`.
+
+CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: the backend
+checks and tests against a Postgres 17 service container followed by a migrate-and-seed run, the
+frontend lint, typecheck and build, and a Docker image build.
 
 Engineering conventions enforced in review:
 
@@ -570,7 +590,8 @@ Engineering conventions enforced in review:
 |---|---|---|
 | Authentication / authorisation | Not implemented; the login page is a placeholder, and approvals are recorded without an approver identity (`approved_by_id` is empty). | Add an identity provider (OIDC/SAML) and a `CurrentUser` dependency (see `app/api/deps.py`) with role-based access. |
 | Data sent to model providers | Requisition, quote and supplier facts are sent to Google Gemini and, on fallback, Groq. | Review data-processing agreements, residency and retention with each provider; restrict fields if required. |
-| Secrets | Read from `backend/.env`. The Dockerfile copies the build context, which includes `.env`. | Add a `.dockerignore` excluding `.env`; inject secrets through the orchestrator's secret store. |
+| Secrets | Read from environment variables, or `backend/.env` locally. `backend/.dockerignore` keeps `.env` out of the image. | Inject secrets through the host's secret store. |
+| Model quota abuse | The four endpoints that call a model are rate-limited per IP and globally, in memory. | Move the counters to a shared store (Redis) before running more than one instance. |
 | AI write access | None. Agents use read-only, closure-bound tools and cannot address arbitrary records. | Keep AI read-only; route any future mutations through human-approved endpoints with idempotency keys. |
 | Transport / CORS | CORS restricted to configured origins; credentials allowed. | Terminate TLS at the ingress; set production origins explicitly. |
 | Demo data reset | `seed/seed.py` drops and recreates every ORM table. | Never run the seed against a non-disposable database. |
@@ -579,9 +600,9 @@ Engineering conventions enforced in review:
 
 ## Deployment
 
-- **Backend image** — `backend/Dockerfile` builds a Python 3.12 slim image running Uvicorn on
-  port 8000. For production, install without the `dev` extra, run several workers behind a
-  reverse proxy, and disable response buffering on the SSE route (the API already sends
+- **Backend image** — `backend/Dockerfile` builds a Python 3.12 slim image from `uv.lock`
+  without dev tools, runs as a non-root user and listens on `$PORT` (default 8000). Disable
+  response buffering on the SSE route at any proxy (the API already sends
   `X-Accel-Buffering: no`).
 - **Migrations** — run `alembic upgrade head` as a release step, then
   `python -m scripts.setup_langgraph_checkpointer` once per database.
@@ -589,13 +610,17 @@ Engineering conventions enforced in review:
   database on every start and must not be used as-is in production.
 - **Frontend** — `npm run build && npm run start`, or any Next.js-compatible host. Set
   `NEXT_PUBLIC_API_BASE_URL` at build time.
-- **Health check** — `GET /health`.
+- **Health checks** — `GET /health` for uptime pings and the host's health check (it doesn't wake
+  the database); `GET /health/ready` to confirm the database is reachable.
 
 ---
 
 ## Observability
 
-- Standard-library logging with a timestamped console formatter; level set by `LOG_LEVEL`.
+- Standard-library logging; level set by `LOG_LEVEL`. `LOG_FORMAT=json` writes one JSON object per
+  line. Every request gets an ID (the caller's `X-Request-ID` if it is safe, otherwise a new one),
+  returned in the `X-Request-ID` header and added to every log line written for that request.
+- Sentry on the backend (`SENTRY_DSN`) and the frontend (`NEXT_PUBLIC_SENTRY_DSN`) when set.
 - Every AI run is persisted to `ai_runs` / `agent_runs` and carries a `run_id`, a `thread_id`,
   the answering model(s), graph and prompt versions, and an ordered
   activity log; streamed events include sequence numbers for client-side ordering.
