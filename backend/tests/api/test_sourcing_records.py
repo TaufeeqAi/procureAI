@@ -139,7 +139,9 @@ async def test_demo_visitors_can_create_in_the_demo_company_within_a_limit(clien
     token = (await client.post("/api/v1/auth/demo")).json()["token"]
     demo = {"Authorization": f"Bearer {token}"}
 
-    statuses = [(await client.post("/api/v1/requisitions", json=_requisition(), headers=demo)).status_code for _ in range(3)]
+    statuses = [
+        (await client.post("/api/v1/requisitions", json=_requisition(), headers=demo)).status_code for _ in range(3)
+    ]
 
     assert statuses == [201, 201, 429]
 

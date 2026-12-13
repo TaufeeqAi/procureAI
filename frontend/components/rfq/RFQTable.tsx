@@ -12,10 +12,11 @@ const STATUS_TONE: Record<RFQRecipientStatus, "success" | "warning" | "danger" |
   PARTIAL: "warning",
   NO_RESPONSE: "danger",
   ESCALATED: "danger",
+  DECLINED: "neutral",
 };
 
 export function RFQStatusBadge({ status }: { status: RFQRecipientStatus }) {
-  return <Badge tone={STATUS_TONE[status]}>{status.replace("_", " ").toLowerCase()}</Badge>;
+  return <Badge tone={STATUS_TONE[status]}>{status.replaceAll("_", " ").toLowerCase()}</Badge>;
 }
 
 export function RFQTable({ rfqs }: { rfqs: RFQ[] }) {

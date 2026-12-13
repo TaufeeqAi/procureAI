@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Query, status
+from typing import Annotated
+
+from fastapi import APIRouter, Header, Query, Response, status
 
 from app.api.deps import DbSession, Sourcing
 from app.schemas.requisition import (
@@ -9,7 +11,8 @@ from app.schemas.requisition import (
     RequisitionUpdate,
 )
 from app.schemas.requisition import Requisition as RequisitionSchema
-from app.services import requisition_service
+from app.schemas.rfq import RFQCreate, RFQSendResult
+from app.services import requisition_service, rfq_send_service
 
 router = APIRouter(prefix="/requisitions", tags=["requisitions"])
 
@@ -50,6 +53,54 @@ async def update_requisition(
     return await requisition_service.update_requisition(
         db, pr_number=pr_number, data=data, organization_id=ctx.organization_id, actor_user_id=ctx.user.id
     )
+
+
+@router.post(
+    "/{pr_number}/rfqs",
+    response_model=RFQSendResult,
+    response_model_by_alias=True,
+    status_code=status.HTTP_201_CREATED,
+    summary="Send an RFQ to suppliers",
+    responses={
+        200: {"description": "Repeats an earlier request with the same Idempotency-Key; links aren't returned again."},
+        409: {
+            "description": "The requisition can't be sourced yet (`requirement_incomplete`, "
+            "`requisition_not_sourceable`), or the key was used for another requisition (`idempotency_key_reused`)."
+        },
+    },
+)
+async def send_rfq(
+    pr_number: str,
+    data: RFQCreate,
+    db: DbSession,
+    ctx: Sourcing,
+    response: Response,
+    idempotency_key: Annotated[
+        str | None,
+        Header(
+            alias="Idempotency-Key",
+            min_length=8,
+            max_length=100,
+            pattern=r"^[A-Za-z0-9_.:-]+$",
+            description="Any unique value; sending the same request again with it returns the first result.",
+        ),
+    ] = None,
+) -> RFQSendResult:
+    """Creates the RFQ, makes each supplier a private link and emails the
+    suppliers with an address. Links are returned once, so the buyer can
+    share the rest by hand (WhatsApp, for example)."""
+    result, created = await rfq_send_service.create_and_send(
+        db,
+        pr_number=pr_number,
+        data=data,
+        idempotency_key=idempotency_key,
+        organization=ctx.organization,
+        actor=ctx.user,
+    )
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @router.get("/{pr_number}", response_model=PRDetailData, response_model_by_alias=True)

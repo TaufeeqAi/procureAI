@@ -188,6 +188,10 @@ async def list_requisitions(db: AsyncSession, status_filter: str | None = None) 
     return [to_schema(pr) for pr in prs]
 
 
+async def get_orm(db: AsyncSession, pr_number: str) -> RequisitionModel:
+    return await _get_orm_or_404(db, pr_number)
+
+
 async def _get_orm_or_404(db: AsyncSession, pr_number: str) -> RequisitionModel:
     result = await db.execute(select(RequisitionModel).where(RequisitionModel.pr_number == pr_number))
     pr = result.scalar_one_or_none()

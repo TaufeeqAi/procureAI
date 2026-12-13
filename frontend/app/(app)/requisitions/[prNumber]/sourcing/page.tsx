@@ -2,10 +2,50 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { SourcingWorkspace } from "@/components/procurement/SourcingWorkspace";
-import { getRequisitionByNumber, getSupplierShortlistFor, getRFQsFor, getRecommendationFor } from "@/lib/api/queries";
+import { RFQStatusBadge } from "@/components/rfq/RFQTable";
+import { SendRFQPanel } from "@/components/rfq/SendRFQPanel";
+import { getCurrentOrganization } from "@/lib/api/organizations";
+import {
+  getRequisitionByNumber,
+  getSupplierShortlistFor,
+  getRFQsFor,
+  getRecommendationFor,
+  listSuppliers,
+} from "@/lib/api/queries";
 import { routes } from "@/lib/constants/routes";
+import { formatDateTime } from "@/lib/utils/format";
 import { CheckCircle2, TrendingUp, AlertTriangle, Package } from "lucide-react";
+import Link from "next/link";
 import type { EvidenceReference } from "@/types/common";
+import type { PRStatus } from "@/types/procurement";
+import type { RFQ } from "@/types/rfq";
+
+/** An RFQ can go out while the buyer is still collecting quotes. */
+const SOURCEABLE: PRStatus[] = ["READY_FOR_SOURCING", "RFQ_IN_PROGRESS", "RESPONSES_RECEIVED"];
+
+function SentRFQs({ rfqs }: { rfqs: RFQ[] }) {
+  return (
+    <ul className="space-y-2">
+      {rfqs.map((rfq) => (
+        <li key={rfq.id} className="rounded-md border border-border bg-canvas p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link href={routes.rfq(rfq.rfqNumber)} className="text-sm font-medium text-brand hover:underline">
+              {rfq.rfqNumber}
+            </Link>
+            <span className="text-xs text-ink-tertiary">Due {formatDateTime(rfq.dueDate)}</span>
+          </div>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {rfq.recipients.map((r) => (
+              <li key={r.supplierId} className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                {r.supplierName} <RFQStatusBadge status={r.status} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ prNumber: string }> }) {
   const { prNumber } = await params;
@@ -20,15 +60,50 @@ export default async function SourcingPage({ params }: { params: Promise<{ prNum
   const requisition = await getRequisitionByNumber(prNumber);
   if (!requisition) notFound();
 
-  const [candidates, rfqs, recommendation] = await Promise.all([
+  const [candidates, rfqs, recommendation, suppliers, organization] = await Promise.all([
     getSupplierShortlistFor(prNumber),
     getRFQsFor(prNumber),
     getRecommendationFor(prNumber),
+    listSuppliers(),
+    getCurrentOrganization(),
   ]);
-  
+
   const recipients = rfqs.flatMap((r) => r.recipients);
-  const respondedCount = recipients.filter(r => r.status === "RESPONDED").length;
-  const pendingCount = recipients.filter(r => r.status === "SENT" || r.status === "NO_RESPONSE").length;
+  const respondedCount = recipients.filter((r) => r.status === "RESPONDED").length;
+  const pendingCount = recipients.filter((r) => r.status !== "RESPONDED" && r.status !== "DECLINED").length;
+  const canSource = organization.permissions.includes("source");
+  const material = requisition.material;
+
+  const rfqSection = (
+    <div className="space-y-6">
+      {rfqs.length > 0 && <SentRFQs rfqs={rfqs} />}
+      {!canSource ? (
+        rfqs.length === 0 && <p className="text-sm text-ink-secondary">No RFQ has been sent yet.</p>
+      ) : SOURCEABLE.includes(requisition.status) ? (
+        <div>
+          {rfqs.length > 0 && <h3 className="mb-3 text-sm font-semibold text-ink-primary">Send to more suppliers</h3>}
+          <SendRFQPanel
+            prNumber={prNumber}
+            suppliers={suppliers}
+            alreadySent={recipients.map((r) => r.supplierId)}
+            buyerCompany={organization.name}
+            summary={`${material.quantity.toLocaleString("en-IN")} ${material.unit} of ${material.materialName}`}
+            defaultNotes={requisition.notes ?? null}
+          />
+        </div>
+      ) : requisition.status === "RECEIVED" || requisition.status === "VALIDATING" ? (
+        <p className="text-sm text-ink-secondary">
+          Resolve the open points on the{" "}
+          <Link href={routes.requisitionRequirement(prNumber)} className="text-brand hover:underline">
+            Requirement
+          </Link>{" "}
+          tab before sending an RFQ.
+        </p>
+      ) : (
+        <p className="text-sm text-ink-secondary">Sourcing is closed for this requisition.</p>
+      )}
+    </div>
+  );
 
   const evidenceBySupplier: Record<string, EvidenceReference[]> = {};
   for (const candidate of candidates) {
@@ -118,7 +193,7 @@ export default async function SourcingPage({ params }: { params: Promise<{ prNum
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Quantity Required</p>
               <p className="mt-1.5 text-sm font-medium text-ink-primary">
-                {requisition.material.quantity.toLocaleString()} units
+                {requisition.material.quantity.toLocaleString("en-IN")} {requisition.material.unit}
               </p>
             </div>
             <div>
@@ -139,11 +214,8 @@ export default async function SourcingPage({ params }: { params: Promise<{ prNum
       <SourcingWorkspace
         prNumber={prNumber}
         candidates={candidates}
-        recipients={recipients}
-        materialName={requisition.material.materialName}
-        quantity={requisition.material.quantity}
-        requiredDate={requisition.requiredDate}
         evidenceBySupplier={evidenceBySupplier}
+        rfqSection={rfqSection}
       />
 
       {/* Footer Info */}

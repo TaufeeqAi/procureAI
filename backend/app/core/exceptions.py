@@ -63,6 +63,22 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class GoneError(AppError):
+    """Something that existed and no longer works, like an expired or
+    replaced link."""
+
+    status_code = status.HTTP_410_GONE
+    code = "gone"
+
+
+class InvalidInputError(AppError):
+    """Input that is well-formed but not acceptable, such as a deadline in
+    the past."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "invalid_input"
+
+
 class PolicyViolationError(AppError):
     """A procurement policy check failed (e.g. a buyer trying to approve
     a PO above their authorization limit) — see the PolicyCheck contract

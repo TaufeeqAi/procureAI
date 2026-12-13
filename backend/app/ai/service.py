@@ -41,6 +41,10 @@ from app.services.intelligence_service import (
 logger = logging.getLogger(__name__)
 
 
+def _optional_float(value: float | None) -> float | None:
+    return None if value is None else float(value)
+
+
 def _confidence_band(score: float) -> str:
     if score >= 0.85:
         return "HIGH"
@@ -416,11 +420,12 @@ def _facts_payload(
                     if assessment.risk_assessment
                     else None
                 ),
+                # A supplier added recently has no history yet: None, not 0.
                 "supplier_performance": {
-                    "quality_acceptance_rate": float(supplier.quality_acceptance_rate),
-                    "on_time_delivery_rate": float(supplier.on_time_delivery_rate),
-                    "response_rate": float(supplier.response_rate),
-                    "average_unit_price_inr": float(supplier.average_unit_price_amount),
+                    "quality_acceptance_rate": _optional_float(supplier.quality_acceptance_rate),
+                    "on_time_delivery_rate": _optional_float(supplier.on_time_delivery_rate),
+                    "response_rate": _optional_float(supplier.response_rate),
+                    "average_unit_price_inr": _optional_float(supplier.average_unit_price_amount),
                 },
                 "quote": quote_payload,
             }

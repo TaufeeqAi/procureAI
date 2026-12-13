@@ -1,34 +1,27 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SupplierCard } from "@/components/suppliers/SupplierCard";
-import { RFQComposer } from "@/components/rfq/RFQComposer";
 import { Drawer } from "@/components/ui/Drawer";
 import { AIEvidencePanel } from "@/components/ai/AIEvidencePanel";
 import { AIActionButton } from "@/components/ai/AIActionButton";
 import { Card, CardContent } from "@/components/ui/Card";
 import { browserRequest } from "@/lib/api/browser";
 import type { SupplierShortlistCandidate } from "@/types/supplier";
-import type { RFQRecipient } from "@/types/rfq";
 import type { EvidenceReference } from "@/types/common";
 
 export function SourcingWorkspace({
   prNumber,
   candidates,
-  recipients,
-  materialName,
-  quantity,
-  requiredDate,
   evidenceBySupplier,
+  rfqSection,
 }: {
   prNumber: string;
   candidates: SupplierShortlistCandidate[];
-  recipients: RFQRecipient[];
-  materialName: string;
-  quantity: number;
-  requiredDate: string;
   evidenceBySupplier: Record<string, EvidenceReference[]>;
+  /** Sending the RFQ, and the RFQs already sent. */
+  rfqSection: ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -95,12 +88,7 @@ export function SourcingWorkspace({
       <Card className="border-border-strong bg-surface">
         <CardContent className="p-6">
           <h2 className="mb-4 text-lg font-semibold text-ink-primary">Request for Quotation (RFQ)</h2>
-          <RFQComposer 
-            recipients={recipients} 
-            materialName={materialName} 
-            quantity={quantity} 
-            requiredDate={requiredDate} 
-          />
+          {rfqSection}
         </CardContent>
       </Card>
 

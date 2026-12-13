@@ -1,4 +1,4 @@
-import type { ISODateTime } from "@/types/common";
+import type { ISODate, ISODateTime, Money } from "@/types/common";
 
 export type RFQRecipientStatus =
   | "SENT"
@@ -7,7 +7,11 @@ export type RFQRecipientStatus =
   | "RESPONDED"
   | "PARTIAL"
   | "NO_RESPONSE"
-  | "ESCALATED";
+  | "ESCALATED"
+  | "DECLINED";
+
+/** EMAIL once an email went out; LINK when the buyer shares the link. */
+export type DeliveryChannel = "EMAIL" | "WHATSAPP" | "LINK";
 
 export interface RFQRecipient {
   supplierId: string;
@@ -16,6 +20,18 @@ export interface RFQRecipient {
   sentAt?: ISODateTime;
   respondedAt?: ISODateTime;
   remindersSent: number;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  deliveryChannel?: DeliveryChannel | null;
+  deliveryStatus?: string | null;
+  deliveryError?: string | null;
+  openedAt?: ISODateTime | null;
+  declinedAt?: ISODateTime | null;
+  declineReason?: string | null;
+  lastRemindedAt?: ISODateTime | null;
+  linkExpiresAt?: ISODateTime | null;
+  quoteReference?: string | null;
 }
 
 export interface RFQ {
@@ -27,6 +43,98 @@ export interface RFQ {
   dueDate: ISODateTime;
   recipients: RFQRecipient[];
   createdAt: ISODateTime;
+  notes?: string | null;
+}
+
+export interface RFQInput {
+  recipients: { supplierId: string; contactId?: string | null }[];
+  dueDate: ISODateTime;
+  notes?: string | null;
+}
+
+/** EMAILED: on its way. EMAIL_FAILED or SHARE: the buyer sends it themselves. */
+export type LinkDelivery = "EMAILED" | "EMAIL_FAILED" | "SHARE";
+
+/** A supplier's private link. Returned only when made: the server keeps a hash. */
+export interface SupplierLink {
+  supplierId: string;
+  supplierName: string;
+  contactName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  url: string;
+  expiresAt: ISODateTime;
+  delivery: LinkDelivery;
+  message?: string | null;
+}
+
+export interface RFQSendResult {
+  rfq: RFQ;
+  links: SupplierLink[];
+  /** A repeat of an earlier request: links aren't returned again. */
+  replayed: boolean;
+}
+
+export interface ReminderResult {
+  link: SupplierLink;
+  recipient: RFQRecipient;
+}
+
+// --- The supplier's quote page -------------------------------------------------
+
+export type SupplierRFQState = "OPEN" | "SUBMITTED" | "DECLINED";
+
+export interface SupplierSubmittedQuote {
+  quoteReference: string;
+  unitPrice: Money;
+  quantity: number;
+  freight: Money;
+  gstRatePercent: number;
+  hsnCode?: string | null;
+  leadTimeDays: number;
+  paymentTermsDays: number;
+  validityDays: number;
+  remarks?: string | null;
+  submittedAt: ISODateTime;
+  submittedByName?: string | null;
+}
+
+export interface SupplierRFQView {
+  buyerCompany: string;
+  rfqNumber: string;
+  supplierName: string;
+  materialName: string;
+  partCode?: string | null;
+  quantity: number;
+  unit: string;
+  requiredDate: ISODate;
+  deliveryState?: string | null;
+  drawingReference?: string | null;
+  notes?: string | null;
+  dueDate: ISODateTime;
+  state: SupplierRFQState;
+  submittedQuote?: SupplierSubmittedQuote | null;
+  declinedReason?: string | null;
+  privacyNotice: { version: string; text: string };
+  contactName?: string | null;
+  uploadsEnabled?: boolean;
+}
+
+export interface SupplierQuoteInput {
+  contactName: string;
+  contactEmail?: string | null;
+  unitPrice: number;
+  quantity: number;
+  freight: number;
+  hsnCode: string;
+  gstRatePercent: number;
+  leadTimeDays: number;
+  paymentTermsDays: number;
+  validityDays: number;
+  supplierGstin?: string | null;
+  remarks?: string | null;
+  acceptPrivacyNotice: boolean;
+  noticeVersion: string;
 }
 
 export type MessageSender = "BUYER" | "SUPPLIER" | "AI_DRAFT";

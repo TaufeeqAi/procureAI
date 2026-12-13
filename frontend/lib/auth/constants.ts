@@ -12,8 +12,8 @@ export const ORGANIZATION_COOKIE = "procurenix_org";
 /** Set by Neon Auth when someone is signed in. */
 export const NEON_SESSION_COOKIE = "__Secure-neon-auth.session_token";
 
-/** Pages anyone can open without signing in. */
-export const PUBLIC_PATHS = ["/login", "/signup", "/invite"] as const;
+/** Pages anyone can open without signing in. /q is a supplier's quote page. */
+export const PUBLIC_PATHS = ["/login", "/signup", "/invite", "/q"] as const;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

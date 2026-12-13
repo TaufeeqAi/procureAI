@@ -130,6 +130,8 @@ def _as_app_role(organization_id: str | None, sql: str, params: tuple = ()) -> l
 
 COMPANY_TABLES = [
     "suppliers",
+    "supplier_contacts",
+    "sourcing_events",
     "supplier_price_history",
     "supplier_transactions",
     "requisitions",

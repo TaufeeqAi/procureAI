@@ -17,6 +17,7 @@ from app.api import (
     requisitions,
     rfqs,
     search,
+    supplier_portal,
     suppliers,
 )
 from app.api.deps import get_org_context
@@ -27,6 +28,8 @@ api_router = APIRouter()
 # has a company, so these routers resolve it themselves where needed.
 api_router.include_router(auth.router)
 api_router.include_router(organizations.router)
+# A supplier's quote page: the link's token names the company.
+api_router.include_router(supplier_portal.router)
 
 # Everything else acts on one company's data. Resolving the company here,
 # at include time, makes it the first dependency on every route below, so

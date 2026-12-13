@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from app.models.approval import ProcurementApproval
 from app.models.organization import OrganizationMembership
 from app.models.quote import Quote, QuoteValidationStatus
 from app.models.requisition import PRStatus, Requisition
+from app.models.sourcing import SourcingEvent
 from app.models.supplier import Supplier
 from app.models.user import User
 from app.schemas.approval import ApprovalRecord
@@ -186,6 +187,11 @@ async def approve_requisition(
     )
     db.add(approval)
     requisition.status = PRStatus.APPROVED
+    await db.execute(
+        update(SourcingEvent)
+        .where(SourcingEvent.requisition_id == requisition.id)
+        .values(awarded_supplier_id=supplier_id, awarded_at=approval.approved_at)
+    )
     await record_audit(
         db,
         organization_id=requisition.organization_id,
